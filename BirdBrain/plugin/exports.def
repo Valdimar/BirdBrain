@@ -1,0 +1,3 @@
+LIBRARY "_birdbrain.dll"
+EXPORTS
+    luaopen__birdbrain
