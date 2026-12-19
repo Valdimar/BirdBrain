@@ -1,6 +1,6 @@
 _addon.name     = 'BirdBrain'
 _addon.author   = 'Valdimar @ Phoenix' -- auto-dig based on Velner/chocodig
-_addon.version  = '0.43'
+_addon.version  = '0.44'
 _addon.commands = {'birdbrain', 'brain'}
 
 -- BirdBrain: chocobo digging (BirdUp 5.4) and chocobo raising (CarrotTime
@@ -13,7 +13,7 @@ package.path = windower.addon_path .. '?.lua;' .. package.path
 require('update_check').start({
     name    = 'BirdBrain',
     version = _addon.version,
-    url     = 'https://raw.githubusercontent.com/Valdimar/BirdBrain/main/BirdBrain/BirdBrain.lua',
+    url     = 'https://raw.githubusercontent.com/Valdimar/BirdBrain/main/BirdBrain.lua',
     page    = 'github.com/Valdimar/BirdBrain',
 })
 NV = require('nui_view')
