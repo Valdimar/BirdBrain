@@ -8,12 +8,6 @@ picked in the game's config menu, the game's chat font, and the game's gauge for
 
 **Author:** Valdimar @ Phoenix  **Version:** 0.43  **Commands:** `//brain` or `//birdbrain`
 
-> Status: a preview, untested in game. The Lua was run headless against a stand-in for Windower and
-> nui (digging, the four windows, the buttons, dragging, the low-greens flash, the raising commands,
-> both data copies, Nexus), and the DLL was built here with MinGW, but nothing has been on a live
-> client yet. If the windows look wrong, `//brain ui` says what nui is doing; `//brain ui text` goes
-> back to the plain text overlays.
-
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
 newer version is out. Called BirdUpNui in 0.1 (never loaded in game).
