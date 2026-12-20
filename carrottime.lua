@@ -1512,7 +1512,25 @@ end
 local function guide_advance()
     local p = guide_phase()
     local nextp = p
-    if p == 1 and at_least('strength', 'S') and at_least('endurance', 'S') then
+    local plan = settings.guide_plan or 'combo'
+    -- 0.47: each plan has its own goals (CT_PLAN); combo is the original plan
+    if plan == 'racer' then
+        if p == 1 and at_least('strength', 'A') and at_least('endurance', 'A') then
+            nextp = 2
+        elseif p == 2 and at_least('discernment', 'D') then
+            nextp = 3
+        elseif p == 3 and #active_abilities() >= 2 then
+            nextp = 4
+        end
+    elseif plan == 'digger' then
+        if p == 1 and at_least('endurance', 'S') then
+            nextp = 2
+        elseif p == 2 and at_least('discernment', 'D') then
+            nextp = 3
+        elseif p == 3 and #active_abilities() >= 2 then
+            nextp = 4
+        end
+    elseif p == 1 and at_least('strength', 'S') and at_least('endurance', 'S') then
         nextp = 2
     elseif p == 2 and at_least('discernment', 'D') then
         nextp = 3
@@ -1549,6 +1567,10 @@ local function guide_step()
             daily = 'Greens, then stories and watches',
             daily2 = 'until no energy; scold only if Spoiled',
             next = 'Back to phase ' .. p}
+    end
+    -- 0.47: the racer and digger plans (CT_PLAN.step); combo carries on below
+    if settings.guide_plan == 'racer' or settings.guide_plan == 'digger' then
+        return CT_PLAN.step(p, stage, young)
     end
 
     -- Phase 1: STR + END. Carry Packages raises both; once one is at S, a plan for the other.
@@ -1638,6 +1660,182 @@ local GUIDE_TEXT = {
     'Phases move on by themselves; //brain guide phase <n> jumps to one.',
     'Note: care plans are said to stop changing stats around day 65.',
 }
+
+-- The three raising plans (0.47, Valdimar's ask): combo (the original: a digger built off
+-- a racing-stat base), racer, digger. GUIDE_PHASES and GUIDE_TEXT hold the chosen plan's
+-- phases and text (CT_PLAN.apply fills them in place: carrottime.lua is at Lua's 200-local
+-- limit, so the plans live in the global CT_PLAN).
+CT_PLAN = {NAMES = {'combo', 'racer', 'digger'},
+    LABEL = {combo = 'combo plan', racer = 'racer plan', digger = 'digger plan'},
+    PICKS = {racer = {'Gallop', 'Canter'}, digger = {'Treasure Finder', 'Bore'}},
+    PHASES = {
+        racer = {
+            {name = 'Build STR/END',
+                targets = {strength = 'A', endurance = 'A', discernment = 'F', receptivity = 'F'}},
+            {name = 'DSC/RCP to learn and race',
+                targets = {strength = 'A', endurance = 'A', discernment = 'D', receptivity = 'D'}},
+            {name = 'Learn abilities',
+                targets = {strength = 'A', endurance = 'A', discernment = 'D', receptivity = 'F'}},
+            {name = 'Race: STR/END back to S',
+                targets = {strength = 'S', endurance = 'S', discernment = 'D', receptivity = 'F'}},
+        },
+        digger = {
+            {name = 'Build END (dig count)',
+                targets = {strength = 'F', endurance = 'S', discernment = 'F', receptivity = 'F'}},
+            {name = 'DSC to learn',
+                targets = {strength = 'F', endurance = 'A', discernment = 'D', receptivity = 'F'}},
+            {name = 'Learn abilities',
+                targets = {strength = 'F', endurance = 'A', discernment = 'D', receptivity = 'F'}},
+            {name = 'RCP/DSC for better digs',
+                targets = {strength = 'F', endurance = 'S', discernment = 'B', receptivity = 'A'}},
+        },
+    },
+    TEXT = {
+        racer = {
+            'Goal: a racer. STR = top speed, END = starting stamina, DSC = stamina',
+            'drain + item timing, RCP = fewer accidents. Abilities: your two picks',
+            '(suggested Gallop + Canter: STR / END count one rank higher).',
+            ' Phase 1  STR/END to A (Carry Packages; then Deliver Messages for STR',
+            '          or Exercise in a Group for END). Vomp Carrots, a walk.',
+            ' Phase 2  Register at the racing stables. DSC and RCP to D (Exhibit to',
+            '          the Public): DSC D lets it learn stories. Stories + watches.',
+            ' Phase 3  Basic Care; tell only your picks\' stories until both learned.',
+            ' Phase 4  STR/END back to S (Carry Packages), then Basic Care. Race',
+            '          (Free Runs, official races) for chocobucks; make a new racing',
+            '          form and re-register when the Racing section says Better.',
+            '          After day 64 plans stop: chocobuck training tokens instead.',
+        },
+        digger = {
+            'Goal: a digger. END = max digs (200 at ~200 END), DSC = fewer greens,',
+            'RCP = rarer items, STR = only Beastmen cache rewards. Abilities: your',
+            'two picks (suggested Treasure Finder + Bore).',
+            ' Phase 1  END to S (Carry Packages, then Exercise in a Group).',
+            ' Phase 2  DSC to D (Exhibit to the Public) so it can learn stories.',
+            ' Phase 3  Basic Care; tell only your picks\' stories until both learned.',
+            ' Phase 4  RCP to A (Act in a Play), DSC to B (Dig for Treasure), END',
+            '          kept at S (Exercise in a Group). Zegham Carrots.',
+            '          Digging stats update only when you re-register the chocobo',
+            '          for riding at the trainer: do that after a rank goes up.',
+        },
+    }}
+CT_PLAN.PHASES.combo, CT_PLAN.TEXT.combo = {}, {}
+for i, ph in ipairs(GUIDE_PHASES) do CT_PLAN.PHASES.combo[i] = ph end
+for i, l in ipairs(GUIDE_TEXT) do CT_PLAN.TEXT.combo[i] = l end
+
+function CT_PLAN.name()
+    local n = settings and settings.guide_plan
+    return CT_PLAN.LABEL[n or ''] and n or 'combo'
+end
+function CT_PLAN.label() return CT_PLAN.LABEL[CT_PLAN.name()] end
+-- put the chosen plan's phases and text in GUIDE_PHASES / GUIDE_TEXT
+function CT_PLAN.apply()
+    local n = CT_PLAN.name()
+    for i = 1, 4 do GUIDE_PHASES[i] = CT_PLAN.PHASES[n][i] end
+    for i = #GUIDE_TEXT, 1, -1 do GUIDE_TEXT[i] = nil end
+    for i, l in ipairs(CT_PLAN.TEXT[n]) do GUIDE_TEXT[i] = l end
+end
+-- switch plans: the phase is worked out again from the stats and abilities
+function CT_PLAN.set(n)
+    settings.guide_plan = n
+    CT_PLAN.apply()
+    settings.guide_phase = 1
+    for _ = 1, 3 do guide_advance() end
+    apply_guide_targets()
+    save()
+    say('raising plan: ' .. n .. ' - phase ' .. guide_phase() .. '/4: ' .. GUIDE_PHASES[guide_phase()].name .. '.')
+    -- abilities aren't changed behind your back: the picker opens with the plan's pair
+    -- suggested when it isn't what's picked and a slot is still free
+    local sug = CT_PLAN.PICKS[n]
+    if sug and #active_abilities() < 2 then
+        local cur = CT_PICK.get()
+        if not ((cur[1] == sug[1] and cur[2] == sug[2]) or (cur[1] == sug[2] and cur[2] == sug[1])) then
+            CT_PICK.show(sug)
+            return
+        end
+    end
+    CT_PLAN.refresh()   -- update_ui, set further down
+end
+
+-- the picks still to learn, as daily lines: tell the story, or where to get it
+function CT_PLAN.pick_lines()
+    local lines = {}
+    for _, ability in ipairs(CT_PICK.get()) do
+        local st = story_for_ability(ability)
+        if st and not settings.abilities[ability] then
+            if has_story(st) then
+                lines[#lines + 1] = 'Tell ' .. st.key .. ' story (' .. ability .. ')'
+            else
+                lines[#lines + 1] = 'Get ' .. ability .. ': ' .. (st.how.all or st.how[settings.nation] or 'see //brain stories')
+            end
+        end
+    end
+    return lines
+end
+
+-- today's step for the racer and digger plans (combo: guide_step itself)
+function CT_PLAN.step(p, stage, young)
+    local n = CT_PLAN.name()
+    local tell = 'Tell only: ' .. table.concat(CT_PICK.get(), ', ')
+    local vomp = full_today() and '3 Vomp Carrots: full today - skip'
+        or ('3 Vomp Carrots (' .. math.min(3, fed_count('Vomp Carrot')) .. '/3)' .. (young and '' or ' + a walk'))
+    if n == 'racer' then
+        if p == 1 then
+            local str_ok, end_ok = at_least('strength', 'A'), at_least('endurance', 'A')
+            local plan = young and 'Take a Walk' or ((not str_ok and not end_ok) and 'Carry Packages'
+                or (not str_ok and ((stage == 'Adult') and 'Deliver Messages' or 'Exercise Alone') or 'Exercise in a Group'))
+            return {plan = plan, why = 'Speed and stamina first', until_ = 'STR + END are A',
+                daily = vomp, daily2 = young and 'Walks, then watches, until no energy' or nil,
+                next = 'DSC/RCP to D'}
+        elseif p == 2 then
+            return {plan = young and 'Listen to Music' or 'Exhibit to the Public',
+                why = (settings.race_reg and settings.race_reg.date) and ('Registered ' .. settings.race_reg.date:sub(6) .. '; DSC D to learn')
+                    or 'Register for racing, then DSC/RCP', until_ = 'DSC is D (64+)',
+                daily = 'Stories, then watches until no energy', daily2 = tell,
+                daily3 = 'Walk only if lonely', next = 'Learn abilities'}
+        elseif p == 3 then
+            local lines = CT_PLAN.pick_lines()
+            return {plan = 'Basic Care', why = 'Small gains to all stats; DSC stays 64+',
+                until_ = '2 abilities learned', daily = lines[1] or table.concat(CT_PICK.get(), ' + '),
+                daily2 = lines[2], next = 'STR/END back to S, race'}
+        end
+        local need = not (at_least('strength', 'S') and at_least('endurance', 'S'))
+        return {plan = need and 'Carry Packages' or 'Basic Care',
+            why = need and 'STR/END back to S for racing' or 'Racing stats set; keep them',
+            daily = vomp, daily2 = 'Free Runs / official races for chocobucks',
+            daily3 = 'Re-register when Racing says Better; tokens after day 64'}
+    end
+    -- digger
+    if p == 1 then
+        local end_a = at_least('endurance', 'A')
+        return {plan = young and 'Take a Walk' or (end_a and 'Exercise in a Group' or 'Carry Packages'),
+            why = 'END sets the dig count (200 at ~200 END)', until_ = 'END is S',
+            daily = vomp, daily2 = young and 'Walks, then watches, until no energy' or nil,
+            next = 'DSC to D'}
+    elseif p == 2 then
+        return {plan = young and 'Listen to Music' or 'Exhibit to the Public',
+            why = 'DSC D lets it learn stories', until_ = 'DSC is D (64+)',
+            daily = 'Stories, then watches until no energy', daily2 = tell,
+            daily3 = 'Walk only if lonely', next = 'Learn abilities'}
+    elseif p == 3 then
+        local lines = CT_PLAN.pick_lines()
+        return {plan = 'Basic Care', why = 'Small gains to all stats; DSC stays 64+',
+            until_ = '2 abilities learned', daily = lines[1] or table.concat(CT_PICK.get(), ' + '),
+            daily2 = lines[2], next = 'RCP/DSC for better digs'}
+    end
+    local plan, why
+    if not at_least('endurance', 'S') then
+        plan, why = 'Exercise in a Group', 'END back to S (dig count)'
+    elseif not at_least('receptivity', 'A') then
+        plan, why = 'Act in a Play', 'RCP to A: rarer items'
+    elseif not at_least('discernment', 'B') then
+        plan, why = 'Dig for Treasure', 'DSC to B: fewer greens'
+    else
+        plan, why = 'Basic Care', 'Digging stats set; keep them'
+    end
+    return {plan = plan, why = why,
+        daily = full_today() and 'Zegham Carrots: full today - skip' or 'Zegham Carrots, stories, watches',
+        daily2 = 'Re-register for riding after a rank goes up'}
+end
 
 -- //brain guide: the whole plan in chat, plus what to do right now.
 local function show_guide()
@@ -2311,7 +2509,7 @@ local function build_panel()
     local gap = math.max(2, PANEL_WIDTH - #settings.chocobo_name - #ver)
     add(col(C.title, settings.chocobo_name) .. string.rep(' ', gap) .. col(C.dim, ver))
     add(col(C.text, settings.nation ~= '' and (settings.nation .. ' stables') or 'Chocobo raising')
-        .. col(C.dim, SEP) .. col(C.label, 'digger plan'))
+        .. col(C.dim, SEP) .. col(C.label, CT_PLAN.label()))
     -- 0.42: pop-out buttons (like PREMAforge's header buttons): each opens its section
     -- in a window of its own (green while it's out), so the main window stays small
     if CT_POP.ui then
@@ -2816,6 +3014,8 @@ function CT_FOLD.toggle(name, value)
     update_ui()
 end
 
+CT_PLAN.refresh = function() update_ui() end
+
 -- The ability picks (0.45). Learned abilities always count as picked.
 function CT_PICK.get()
     local p = settings and settings.ability_pick
@@ -2838,18 +3038,18 @@ function CT_PICK.skip(ability)
 end
 
 -- The picker window: open it with the current picks (learned ones can't be changed)
-function CT_PICK.show()
+function CT_PICK.show(suggest)
     if not settings then return end
     local d = {}
     for _, a in ipairs(CT_PICK.ORDER) do
         if settings.abilities[a] then d[#d + 1] = a end
     end
-    if settings.ability_pick then
-        for _, a in ipairs(settings.ability_pick) do
-            if #d < 2 and not settings.abilities[a] then d[#d + 1] = a end
-        end
+    -- suggest (0.47): a new plan's pair, ticked but not saved
+    for _, a in ipairs(suggest or settings.ability_pick or {}) do
+        if #d < 2 and not settings.abilities[a] then d[#d + 1] = a end
     end
-    CT_PICK.draft, CT_PICK.open, CT_PICK.note = d, true, nil
+    CT_PICK.draft, CT_PICK.open = d, true
+    CT_PICK.note = suggest and ('suggested for the ' .. CT_PLAN.name() .. ' plan') or nil
     update_ui()
 end
 function CT_PICK.close()
@@ -4536,7 +4736,7 @@ local function show_help()
         'Chocobo raising commands (//brain <command>). Words digging also uses take "choco":',
         '  help choco | status choco | compact choco | history choco | finds choco | export choco',
         '  debug choco [on|off] | reset choco confirm.  reload saves and reloads both halves.',
-        '  guide | guide on|off | guide phase <1-4>   (raising plan)',
+        '  guide | guide on|off | guide phase <1-4> | guide racer|digger|combo   (raising plan)',
         '  mode npc|always | show | hide | toggle | compact choco | pos <x> <y> | status choco',
         '  npc | npc add <name> | npc remove <name>   (NPCs that open the panel)',
         '  debug choco [on|off]   (record everything to data/raising/debug/ for troubleshooting)',
@@ -5093,7 +5293,10 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
     -- //brain guide [on|off | phase <n> | ability <name>]: the raising guide
     elseif command == 'guide' or command == 'plan' then
         local a = lower(args[1])
-        if a == 'ability' then
+        if a == 'racer' or a == 'digger' or a == 'combo' then
+            CT_PLAN.set(a)        -- 0.47: switch raising plans
+            return true
+        elseif a == 'ability' then
             local want = lower(table.concat(args, ' ', 2))
             local pick
             for _, ab in ipairs({'Canter', 'Gallop', 'Auto-Regen'}) do
@@ -5301,6 +5504,7 @@ local function load_character()
     end
     char_name = player.name
     settings = load_data(char_name)
+    CT_PLAN.apply()   -- 0.47: the chosen raising plan's phases and text
     -- 0.45, once: a chocobo raised before the ability picker gets Treasure Finder +
     -- Auto-Regen as its picks (Valdimar's choice for TonnerreBeak, 2026-12-20). A
     -- chocobo started later is asked, in the picker window.

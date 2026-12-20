@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 0.46  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 0.47  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v0.46.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v0.47.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -86,6 +86,22 @@ Eight words mean something different in each half. On their own they're digging'
 | `//brain help`: digging commands | `//brain help choco`: raising commands |
 
 `//brain reload` saves both halves and reloads.
+
+## Raising plans
+
+The raising guide has three plans; the raising view's second line says which one is on.
+`//brain guide racer`, `//brain guide digger` or `//brain guide combo` switches, and the phase is
+worked out again from the chocobo's stats and abilities. `//brain guide` prints the whole plan.
+
+| Plan | Goal | Phases |
+| --- | --- | --- |
+| **combo** | A digger built off a racing-stat base (the original plan) | STR/END to S; trade them for DSC D; learn the picks; END/RCP up |
+| **racer** | A racer: STR = top speed, END = starting stamina, DSC = stamina drain and item timing, RCP = fewer accidents | STR/END to A; register, DSC/RCP to D; learn the picks; STR/END back to S and race for chocobucks (training tokens after day 64) |
+| **digger** | A digger: END = max digs (200 at about 200 END), DSC = fewer greens, RCP = rarer items | END to S; DSC to D; learn the picks; RCP to A and DSC to B with END kept at S (re-register for riding after a rank goes up: digging stats only update then) |
+
+Switching plans never changes your ability picks by itself: if the new plan's suggested pair
+(racer Gallop + Canter, digger Treasure Finder + Bore) isn't what's picked and a slot is still
+free, the Abilities window opens with that pair ticked, for you to Save or change.
 
 ## Abilities
 
