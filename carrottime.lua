@@ -2566,8 +2566,13 @@ local function build_panel()
                 add_wrapped('Friends', table.concat(fr, ', '), C.text, 10)
             end
 
-            -- Lost chick quest in progress: clues and who it could be
+            -- Lost chick quest in progress: clues and who it could be. Holding the diligent
+            -- story (its reward) or knowing Treasure Finder means it's over (0.46).
             local lc = settings.lost_chick
+            local dil = story_for_ability('Treasure Finder')
+            if lc.active and not lc.done and ((dil and has_story(dil)) or settings.abilities['Treasure Finder']) then
+                lc.done, lc.active = true, false
+            end
             if lc.active and not lc.done then
                 add('')
                 add(section('Lost chick', col(C.dim, chick_nation())))
@@ -4179,8 +4184,11 @@ windower.register_event('incoming text', function(original, modified, mode)
         if not lc.done then
             local about_chick = low:find('lost chick', 1, true) or low:find('lost chocobo', 1, true)
                 or low:find("chick's owner", 1, true)
-            if about_chick and not lc.active and not low:find('picked it up', 1, true) then
+            -- 0.46: only the trainer starts it (any chat line used to: a linkshell or another
+            -- player saying "lost chick" opened the section), and the line is kept for //brain chick
+            if about_chick and talking and not lc.active and not low:find('picked it up', 1, true) then
                 lc.active = true
+                lc.started_by, lc.started = clean:sub(1, 160), today()
                 changed = true
                 say('lost chick quest started - clues come from the trainer on later short walks.')
             end
@@ -4897,6 +4905,10 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         end
         local status_txt = lc.done and 'done' or (lc.active and 'in progress' or 'not started')
         say('lost chick (' .. chick_nation() .. ', ' .. status_txt .. '): ' .. chick_clue_text())
+        if lc.active and not lc.done then
+            windower.add_to_chat(207, '  started ' .. (lc.started or '(before 0.46: not recorded)')
+                .. (lc.started_by and (' by: ' .. lc.started_by) or '') .. '  (//brain chick done hides it)')
+        end
         for _, o in ipairs(chick_candidates()) do
             windower.add_to_chat(207, string.format('  %-20s %-2s %-6s %-7s %-22s %s',
                 o[1], o[2], o[4], o[3], o[5], o[6] or ''))
