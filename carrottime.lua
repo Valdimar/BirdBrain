@@ -1080,7 +1080,9 @@ local STORIES = {
     {key = 'diligent', name = 'Story of a diligent chocobo', ability = 'Treasure Finder',
         teller = 'Owner of Lost Chick', how = {all = 'Lost chick quest'}},
 }
-local SKIP_ABILITY = {Burrow = true, Bore = true}   -- only add junk to the dig pool
+-- An ability the plan won't teach: one that isn't among the two picked (0.45; before,
+-- Burrow and Bore were always skipped as "junk", but Bore adds crystals, logs and ores).
+local SKIP_ABILITY = setmetatable({}, {__index = function(_, ability) return CT_PICK.skip(ability) end})
 -- Every ability a raised chocobo can learn (for reading the check-up).
 local ABILITY_NAMES = {'Treasure Finder', 'Auto-Regen', 'Gallop', 'Canter', 'Burrow', 'Bore'}
 
@@ -1576,14 +1578,15 @@ local function guide_step()
             why = (settings.race_reg and settings.race_reg.date) and ('Registered for racing ' .. settings.race_reg.date:sub(6) .. '; now trade')
                 or 'Register for racing first, then trade', until_ = 'DSC is D (64+)',
             daily = 'Stories, then watches until no energy',
-            daily2 = not young and 'Walk only if lonely. Faster DSC: Dig for Treasure' or 'Walk only if lonely',
+            daily2 = 'Tell only: ' .. table.concat(CT_PICK.get(), ', '),
+            daily3 = not young and 'Walk only if lonely. Faster DSC: Dig for Treasure' or 'Walk only if lonely',
             next = 'Learn abilities'}
     -- Phase 3: Basic Care (small gains to every stat, so DSC stays at 64+) while
     -- the two abilities are taught by story.
     elseif p == 3 then
         -- Treasure Finder first, then the chosen second ability.
         local lines = {}
-        for _, ability in ipairs({'Treasure Finder', settings.second_ability}) do
+        for _, ability in ipairs(CT_PICK.get()) do
             local st = story_for_ability(ability)
             if st and not settings.abilities[ability] then
                 if has_story(st) then
@@ -1594,7 +1597,7 @@ local function guide_step()
             end
         end
         return {plan = 'Basic Care', why = 'Small gains to all stats; DSC stays 64+',
-            until_ = '2 abilities learned', daily = lines[1] or 'Treasure Finder + 1 more',
+            until_ = '2 abilities learned', daily = lines[1] or table.concat(CT_PICK.get(), ' + '),
             daily2 = lines[2], next = 'Let DSC drop, raise END/RCP'}
     end
     -- Phase 4: raise whichever of END / RCP is lower; DSC may drop.
@@ -1606,8 +1609,8 @@ end
 
 -- //brain guide's full text.
 local GUIDE_TEXT = {
-    'Goal: a digger built off a racing-stat base. Abilities: Treasure',
-    'Finder + one other - not Burrow/Bore (they only add junk to digs).',
+    'Goal: a digger built off a racing-stat base. Abilities: the two',
+    'you picked (//brain abilities opens the picker; a chocobo keeps two).',
     'From the chick stage on, always have a stat care plan set at the',
     'trainer: plans change stats every day without food (Basic Care',
     'gives a small gain to all four). The plan in use is read from the',
@@ -1624,11 +1627,10 @@ local GUIDE_TEXT = {
     '          Faster: Dig for Treasure (DSC+++, costs only END--, but',
     '          more affection and gil).',
     ' Phase 3  Basic Care: small gains to all stats, so DSC stays 64+.',
-    '          Tell stories to teach',
-    '          Treasure Finder (diligent story: lost chick quest, from a',
-    '          short walk - //brain chick tracks the clues) and a',
-    '          second ability (Canter by default: long walk). Never tell',
-    '          the worrisome (Burrow) or youthful (Bore) stories.',
+    '          Tell the stories of your two picked abilities, and only',
+    '          those: whatever is learned first fills a slot for good.',
+    '          (Treasure Finder: diligent story, lost chick quest -',
+    '          //brain chick tracks the clues.)',
     '          Bursting with Vitality / Sparkling with Intelligence days',
     '          give a better chance to learn. //brain stories lists them.',
     ' Phase 4  Let DSC drop. Raise END/RCP: Exercise in a Group (END),',
@@ -2181,6 +2183,18 @@ end
 -- this file is at Lua's 200-local limit. headers: header line -> section name.
 CT_FOLD = {headers = {}, lines = {}}
 -- 0.42: sections that pop out into windows of their own: {button, section, window title}
+-- 0.45: the two abilities the player picked (the ability picker window). A chocobo
+-- learns 2 at most and keeps them, so this decides which stories the plan tells.
+-- What each does (BG-Wiki Chocobo Digging / Chocobo Racing, Huovos's notes):
+CT_PICK = {ORDER = {'Treasure Finder', 'Bore', 'Burrow', 'Gallop', 'Canter', 'Auto-Regen'},
+    INFO = {
+        ['Treasure Finder'] = {'Digging', 'fewer digs that find nothing'},
+        ['Bore']            = {'Digging', 'adds crystals, logs, shells, scales, ores'},
+        ['Burrow']          = {'Digging', 'adds seeds, beastcoins, feathers, greens'},
+        ['Gallop']          = {'Racing',  'STR counts one rank higher (top speed)'},
+        ['Canter']          = {'Racing',  'END counts one rank higher (stamina)'},
+        ['Auto-Regen']      = {'Racing',  'regains stamina during a race'},
+    }, lines = {}}
 CT_POP = {text = {}, BUTTONS = {{'Stats', 'stats', 'Stats'}, {'Care', "today's care", "Today's care"},
     {'Plan', 'plan', 'Plan'}, {'Racing', 'racing', 'Racing'}}}
 local function section(name, right)
@@ -2505,6 +2519,9 @@ local function build_panel()
             if step.daily2 then
                 add_wrapped('', step.daily2, C.text, 6)
             end
+            if step.daily3 then
+                add_wrapped('', step.daily3, C.dim, 6)
+            end
             if step.next then
                 add(col(C.label, 'Next  ') .. col(C.dim, step.next))
             end
@@ -2532,7 +2549,7 @@ local function build_panel()
             local owned = {}
             for _, st in ipairs(STORIES) do
                 if has_story(st) then
-                    owned[#owned + 1] = st.ability .. (SKIP_ABILITY[st.ability] and ' (skip)' or '')
+                    owned[#owned + 1] = st.ability .. (SKIP_ABILITY[st.ability] and ' (not picked)' or '')
                 end
             end
             if #owned > 0 then
@@ -2735,6 +2752,29 @@ local function update_ui()
     else
         ui:hide()
     end
+    -- the ability picker (0.45): asked for by itself once, when no picks are saved
+    if CT_PICK.ui then
+        if shown and not settings.ability_pick and not CT_PICK.open and not CT_PICK.dismissed
+            and current_stage() ~= 'Egg' then
+            CT_PICK.show()
+            return
+        end
+        if CT_PICK.migrated then
+            CT_PICK.migrated = nil
+            say('abilities: Treasure Finder + Auto-Regen are your picks (//brain abilities to change).')
+        end
+        if shown and CT_PICK.open then
+            CT_PICK.ui:text(CT_PICK.text())
+            if not CT_PICK.placed then
+                local ax, ay = NV.anchor_pos()
+                CT_PICK.ui:pos(math.max(0, (ax or 700) - 400), ay or 200)
+                CT_PICK.placed = true
+            end
+            CT_PICK.ui:show()
+        else
+            CT_PICK.ui:hide()
+        end
+    end
     -- the pop-out windows: shown with the main window, while their section is out
     for name, w in pairs(CT_POP.ui or {}) do
         local t = shown and (settings.ui.popped or {})[name] and CT_POP.text[name]
@@ -2769,6 +2809,116 @@ function CT_FOLD.toggle(name, value)
     settings.ui.folded[name] = value or nil
     save()
     update_ui()
+end
+
+-- The ability picks (0.45). Learned abilities always count as picked.
+function CT_PICK.get()
+    local p = settings and settings.ability_pick
+    if type(p) == 'table' and p[1] then
+        return p
+    end
+    return {'Treasure Finder', settings and settings.second_ability or 'Canter'}
+end
+function CT_PICK.picked(ability)
+    for _, a in ipairs(CT_PICK.get()) do
+        if a == ability then return true end
+    end
+    return false
+end
+function CT_PICK.skip(ability)
+    if settings and settings.abilities and settings.abilities[ability] then
+        return false
+    end
+    return not CT_PICK.picked(ability)
+end
+
+-- The picker window: open it with the current picks (learned ones can't be changed)
+function CT_PICK.show()
+    if not settings then return end
+    local d = {}
+    for _, a in ipairs(CT_PICK.ORDER) do
+        if settings.abilities[a] then d[#d + 1] = a end
+    end
+    if settings.ability_pick then
+        for _, a in ipairs(settings.ability_pick) do
+            if #d < 2 and not settings.abilities[a] then d[#d + 1] = a end
+        end
+    end
+    CT_PICK.draft, CT_PICK.open, CT_PICK.note = d, true, nil
+    update_ui()
+end
+function CT_PICK.close()
+    CT_PICK.open, CT_PICK.dismissed = false, true
+    update_ui()
+end
+function CT_PICK.toggle(ability)
+    local d = CT_PICK.draft
+    if settings.abilities[ability] then
+        CT_PICK.note = ability .. ' is learned already'
+    else
+        local at
+        for i, a in ipairs(d) do if a == ability then at = i end end
+        if at then
+            table.remove(d, at)
+            CT_PICK.note = nil
+        elseif #d < 2 then
+            d[#d + 1] = ability
+            CT_PICK.note = nil
+        else
+            -- two picked: the newest one that isn't learned makes way
+            for i = #d, 1, -1 do
+                if not settings.abilities[d[i]] then
+                    CT_PICK.note = d[i] .. ' swapped for ' .. ability
+                    d[i] = ability
+                    break
+                end
+            end
+        end
+    end
+    update_ui()
+end
+function CT_PICK.save()
+    local d = CT_PICK.draft or {}
+    if #d < 2 then
+        CT_PICK.note = 'pick two first'
+        return update_ui()
+    end
+    settings.ability_pick = {d[1], d[2]}
+    settings.second_ability = d[1] == 'Treasure Finder' and d[2] or d[1]
+    CT_PICK.open, CT_PICK.dismissed = false, true
+    save()
+    say('abilities picked: ' .. d[1] .. ' + ' .. d[2] .. '. The plan teaches these (//brain abilities to change).')
+    update_ui()
+end
+-- The window's text; CT_PICK.lines maps a line to its ability or button
+function CT_PICK.text()
+    local d = CT_PICK.draft or {}
+    local L = {}
+    CT_PICK.lines = {}
+    local btn = {200, 220, 255}
+    local function add(l, what) L[#L + 1] = l; CT_PICK.lines[#L] = what end
+    add(col(C.label, pad('CHOOSE TWO ABILITIES', 41)) .. col(btn, '[x]'), '__close')
+    add(col(C.dim, 'A chocobo learns 2 at most and keeps them.'))
+    add(col(C.dim, 'Click to pick; learning needs DSC D (64+).'))
+    for _, a in ipairs(CT_PICK.ORDER) do
+        local info = CT_PICK.INFO[a]
+        local on = false
+        for _, x in ipairs(d) do if x == a then on = true end end
+        local st = story_for_ability(a)
+        local where = settings.abilities[a] and col(C.good, 'learned')
+            or (st and has_story(st) and col(C.text, 'story: have it'))
+            or col(C.dim, 'story: ' .. (st and story_how(st) or '?'))
+        add('')
+        add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 24))
+            .. col(on and C.good or btn, on and '[x]' or '[ ]'), a)
+        add('  ' .. col(C.dim, info[2]))
+        add('  ' .. where)
+    end
+    add('')
+    add(col(C.text, 'Picked: ' .. (#d > 0 and table.concat(d, ' + ') or 'none')))
+    add(col(CT_PICK.note and C.warn or C.dim, pad(CT_PICK.note or (#d == 2 and 'Save to keep them' or 'pick ' .. (2 - #d) .. ' more'), 40))
+        .. col(btn, '[Save]'), '__save')
+    return table.concat(L, '\n')
 end
 
 -- pop a section out into its own window, or back (0.42); name in lower case
@@ -2811,6 +2961,27 @@ local function create_ui()
             elseif f then
                 CT_FOLD.toggle(f)
             end
+        end})
+    -- 0.45: the ability picker window
+    CT_PICK.ui = NV.wrap(texts.new('', {
+        pos = {x = 500, y = 200},
+        bg = {visible = true, alpha = 220, red = 18, green = 20, blue = 28},
+        text = {font = 'Consolas', size = 10, alpha = 255, red = C.text[1], green = C.text[2], blue = C.text[3],
+            stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}},
+        flags = {draggable = true, bold = false, italic = false},
+        padding = 8,
+    }), 'text', {x = 500, y = 200})
+    NV.group({view = 'raise', block = CT_PICK.ui, title = 'Abilities', in_events = true,
+        button_lines = function()
+            local t = {}
+            for n, what in pairs(CT_PICK.lines) do t[#t + 1] = n end
+            return t
+        end,
+        on_click = function(line)
+            local what = CT_PICK.lines[line]
+            if what == '__close' then CT_PICK.close()
+            elseif what == '__save' then CT_PICK.save()
+            elseif what then CT_PICK.toggle(what) end
         end})
     -- 0.42: a window per section that can pop out, each with its own spot
     CT_POP.ui, CT_POP.placed = {}, {}
@@ -4039,7 +4210,7 @@ windower.register_event('incoming text', function(original, modified, mode)
             settings.stories[st.name] = today()
             changed = true
             say('story obtained: ' .. st.name .. ' (teaches ' .. st.ability .. ')'
-                .. (SKIP_ABILITY[st.ability] and ' - don\'t tell this one, the plan skips ' .. st.ability or '') .. '.')
+                .. (SKIP_ABILITY[st.ability] and (' - not one of your two picks (' .. table.concat(CT_PICK.get(), ' + ') .. ')') or '') .. '.')
         end
 
         -- "Last of all, your animal does not seem to know any abilities." / knows ...
@@ -4551,7 +4722,11 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         set_watches(args[1])
     -- //brain ability <name> [off]: record or remove a learned ability
     elseif command == 'ability' or command == 'abilities' then
-        set_ability(args)
+        if #args == 0 then
+            CT_PICK.show()          -- 0.45: the ability picker window
+        else
+            set_ability(args)
+        end
     -- //brain care [watch|scold|walk [n]]: show today's care, or log some
     elseif command == 'care' or command == 'done' then
         log_care(args[1] or '', false, args[2])
@@ -4731,8 +4906,8 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         say('stories (the ability each teaches, and how to get it' .. (settings.nation ~= '' and (' in ' .. settings.nation) or '') .. '):')
         for _, st in ipairs(STORIES) do
             local mark = settings.abilities[st.ability] and 'learned' or (has_story(st) and 'have it' or 'missing')
-            local advice = SKIP_ABILITY[st.ability] and ' - skip (only adds junk to digs)'
-                or ((st.ability == 'Treasure Finder' or st.ability == settings.second_ability) and ' - plan: tell this' or '')
+            local advice = SKIP_ABILITY[st.ability] and ' - not picked'
+                or (CT_PICK.picked(st.ability) and ' - plan: tell this' or '')
             windower.add_to_chat(207, string.format('  %-16s %-8s %s%s', st.ability, mark, st.name, advice))
             windower.add_to_chat(207, '                            get: ' .. story_how(st))
         end
@@ -4919,6 +5094,8 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
                 return true
             end
             settings.second_ability = pick
+            local cur = CT_PICK.get()
+            settings.ability_pick = {cur[1] ~= pick and cur[1] or 'Treasure Finder', pick}
             save()
             update_ui()
             local st = story_for_ability(pick)
@@ -5112,6 +5289,21 @@ local function load_character()
     end
     char_name = player.name
     settings = load_data(char_name)
+    -- 0.45, once: a chocobo raised before the ability picker gets Treasure Finder +
+    -- Auto-Regen as its picks (Valdimar's choice for TonnerreBeak, 2026-12-20). A
+    -- chocobo started later is asked, in the picker window.
+    if not settings.ability_pick and not settings.pick_v45 then
+        local old = false
+        for d in pairs(settings.care_log or {}) do
+            if d < '2026-12-20' then old = true end
+        end
+        if old then
+            settings.ability_pick = {'Treasure Finder', 'Auto-Regen'}
+            settings.second_ability = 'Auto-Regen'
+            CT_PICK.migrated = true
+        end
+        settings.pick_v45 = true
+    end
 
     -- v0.9: one "walk" (leisurely / brisk were the same), ranks top out at SS
     for _, day in pairs(settings.care_log) do

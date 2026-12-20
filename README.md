@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 0.44  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 0.45  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v0.44.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v0.45.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -86,6 +86,27 @@ Eight words mean something different in each half. On their own they're digging'
 | `//brain help`: digging commands | `//brain help choco`: raising commands |
 
 `//brain reload` saves both halves and reloads.
+
+## Abilities
+
+A chocobo learns two abilities at most and keeps them, so BirdBrain asks which two you want. The
+**Abilities** window opens by itself the first time a new chocobo's raising view shows (or with
+`//brain abilities`): each of the six with what it does and where its story comes from, ticked
+`[x]` when picked, `[Save]` to keep them.
+
+| Ability | For | Does |
+| --- | --- | --- |
+| Treasure Finder | Digging | Fewer digs that find nothing |
+| Bore | Digging | Adds crystals, logs, shells, scales and ores (some ores need it) |
+| Burrow | Digging | Adds seeds, beastcoins, feathers, mushrooms, greens |
+| Gallop | Racing | STR counts one rank higher (top speed) |
+| Canter | Racing | END counts one rank higher (stamina); no extra digs |
+| Auto-Regen | Racing | Regains stamina during a race |
+
+The plan then teaches only those two: the Stories line marks the others "not picked", and the plan
+says which stories to tell. Learning needs DSC at D (64+), and whatever is learned first fills a
+slot for good, so tell only your picks. A chocobo raised before 0.45 starts with Treasure Finder +
+Auto-Regen picked.
 
 ## Racing
 
