@@ -271,7 +271,7 @@
       //brain feed                      Today's feedings (counted from trades)
       //brain feed <food> [n]           Add a feeding by hand (e.g. feed vomp 3)
       //brain unfeed <food> [n]         Take one back
-      //brain food [name|inv]           What a food does (vomp, zegham, celerity,
+      //brain food [name|inv|window]    What a food does (vomp, zegham, celerity,
                                       ...); inv = the foods you're carrying
       //brain scold                     Log a scold (Chick stage)
       //brain walk                      Log a short walk (Chick stage, 3 a day)
@@ -2427,6 +2427,16 @@ CT_PICK = {ORDER = {'Treasure Finder', 'Bore', 'Burrow', 'Gallop', 'Canter', 'Au
         ['Canter']          = {'Racing',  'END counts one rank higher (stamina)'},
         ['Auto-Regen']      = {'Racing',  'regains stamina during a race'},
     }, lines = {}}
+CT_FOODW = {lines = {}, CATS = {
+    {'Greens', {'Gysahl Greens', 'Sharug Greens', 'Azouph Greens'}, 'Staple food; greens raise affection.'},
+    {'Carrots', {'Vomp Carrot', 'Zegham Carrot', "San d'Orian Carrot"}, 'Small stat boosts (often none seen).'},
+    {'Pastes', {'Carrot Paste', 'Herb Paste', 'Vegetable Paste', 'Worm Paste'}, 'Chick food: fills less as it grows.'},
+    {'Medicine', {'Gausebit Wildgrass', 'Tokopekko Wildgrass', 'Garidav Wildgrass'}, 'Cures; lost if fed to a full chocobo.'},
+    {'Worms', {'Cupid Worm', 'Gregarious Worm', 'Parasite Worm'}, 'Fast affection / energy, at a cost.'},
+    {'Energy', {'Chocolixir', 'Hi-Chocolixir', 'Chocotonic'}, 'Energy and waking it up.'},
+    {'Salads', {'Celerity Salad', 'Tornado Salad'}, 'Cures and affection (chocobucks, Goblin Box).'},
+    {'Other', {'Lethe Potage', 'Lethe Consomme', 'Potion'}, 'Ability erasers, and what does nothing.'},
+}}
 CT_POP = {text = {}, BUTTONS = {{'Stats', 'stats', 'Stats'}, {'Care', "today's care", "Today's care"},
     {'Plan', 'plan', 'Plan'}, {'Racing', 'racing', 'Racing'}}}
 local function section(name, right)
@@ -2552,6 +2562,8 @@ local function build_panel()
         for _, b in ipairs(CT_POP.BUTTONS) do
             row[#row + 1] = col(popped[b[2]] and C.good or {200, 220, 255}, '[' .. b[1] .. ']')
         end
+        -- 0.51: the food window (every raising food and what it does)
+        row[#row + 1] = col(CT_FOODW.open and C.good or {200, 220, 255}, '[Food]')
         add(table.concat(row, '  '))
         CT_POP.row = row[1]
     end
@@ -3013,6 +3025,21 @@ local function update_ui()
             CT_PICK.ui:hide()
         end
     end
+    -- the food window (0.51): shown with the main window while it's open
+    if CT_FOODW.ui then
+        if shown and CT_FOODW.open then
+            CT_FOODW.ui:text(CT_FOODW.text())
+            if CT_FOODW.placed ~= char_name then
+                local fp = settings.ui.food_pos
+                local ax, ay = NV.anchor_pos()
+                CT_FOODW.ui:pos(fp and fp.x or math.max(0, (ax or 700) - 420), fp and fp.y or ay or 200)
+                CT_FOODW.placed = char_name
+            end
+            CT_FOODW.ui:show()
+        else
+            CT_FOODW.ui:hide()
+        end
+    end
     -- the pop-out windows: shown with the main window, while their section is out
     for name, w in pairs(CT_POP.ui or {}) do
         local t = shown and (settings.ui.popped or {})[name] and CT_POP.text[name]
@@ -3161,6 +3188,77 @@ function CT_PICK.text()
     return table.concat(L, '\n')
 end
 
+-- The food window (0.51, Valdimar's ask): every raising food and what it does, a tab
+-- per kind of food. Its data is FOOD_INFO (//brain food <name> prints the same).
+function CT_FOODW.toggle(value)
+    if value == nil then value = not CT_FOODW.open end
+    CT_FOODW.open = value and true or false
+    update_ui()
+end
+-- step the tab by d (wrapping round), or go to tab `to`
+function CT_FOODW.page(d, to)
+    local n = #CT_FOODW.CATS
+    CT_FOODW.tab = to or ((((CT_FOODW.tab or 1) - 1 + d) % n) + 1)
+    CT_FOODW.open = true
+    update_ui()
+end
+function CT_FOODW.text()
+    local W = 50
+    local L = {}
+    CT_FOODW.lines = {}
+    local btn = {200, 220, 255}
+    local function add(l, what) L[#L + 1] = l; CT_FOODW.lines[#L] = what end
+    -- a labelled value, wrapped to the window (later lines indented under the value)
+    local function row(label, v, c)
+        local none = v == nil or v == '-'
+        local words, line, first = {}, '', true
+        for w in tostring(none and 'none' or v):gmatch('%S+') do words[#words + 1] = w end
+        for i, w in ipairs(words) do
+            if #line + #w + 1 > W - 12 and line ~= '' then
+                add((first and ('  ' .. col(C.label, pad(label, 10))) or string.rep(' ', 12)) .. col(none and C.dim or c or C.text, line))
+                first, line = false, w
+            else
+                line = line == '' and w or (line .. ' ' .. w)
+            end
+        end
+        add((first and ('  ' .. col(C.label, pad(label, 10))) or string.rep(' ', 12)) .. col(none and C.dim or c or C.text, line))
+    end
+    local tab = CT_FOODW.tab or 1
+    local cat = CT_FOODW.CATS[tab]
+    add(col(C.label, pad('RAISING FOOD', W - 13)) .. col(btn, '[<]  [>]  [x]'), '__close')
+    local tabs = {}
+    for i, c in ipairs(CT_FOODW.CATS) do
+        tabs[#tabs + 1] = col(i == tab and C.good or btn, '[' .. c[1] .. ']')
+        if i == 4 then add(table.concat(tabs, ' '), '__tabs'); tabs = {} end
+    end
+    if #tabs > 0 then add(table.concat(tabs, ' '), '__tabs') end
+    add(col(C.dim, cat[3]))
+    local full = full_today()
+    for _, f in ipairs(cat[2]) do
+        local fi = FOOD_INFO[f] or {}
+        local n = fed_count(f)
+        add('')
+        add(col(C.accent, pad(f, 22)) .. col(C.dim, pad(fi.kind or '', 20))
+            .. col(n > 0 and C.good or C.dim, n > 0 and ('fed ' .. n) or ''))
+        row('Does', fi.effect)
+        row('Stats', fi.stats)
+        row('Affect', fi.aff, (fi.aff or ''):find('^up') and C.good or ((fi.aff or ''):find('^down') and C.warn))
+        row('Energy', fi.energy)
+        row('Hunger', fi.hunger)
+        local cures = {}
+        for _, c in ipairs(CONDITIONS) do
+            if not c.good and c.cure and c.cure:lower():find(f:lower(), 1, true) then cures[#cures + 1] = c.name end
+        end
+        if #cures > 0 then row('Cures', table.concat(cures, ', '), C.good) end
+        if fi.seen then row('Seen', fi.seen) end
+        if fi.note then row('Note', fi.note) end
+    end
+    add('')
+    add(col(full and C.warn or C.dim, full and 'Completely full today: more food is force-feeding.'
+        or ('Fed today: ' .. fed_count() .. '. //brain food <name> prints one in chat.')))
+    return table.concat(L, '\n')
+end
+
 -- pop a section out into its own window, or back (0.42); name in lower case
 function CT_POP.toggle(name, value)
     settings.ui.popped = settings.ui.popped or {}
@@ -3198,6 +3296,7 @@ local function create_ui()
                 for _, b in ipairs(CT_POP.BUTTONS) do
                     if label == '[' .. b[1] .. ']' then CT_POP.toggle(b[2]) end
                 end
+                if label == '[Food]' then CT_FOODW.toggle() end
             elseif f then
                 CT_FOLD.toggle(f)
             end
@@ -3222,6 +3321,36 @@ local function create_ui()
             if what == '__close' then CT_PICK.close()
             elseif what == '__save' then CT_PICK.save()
             elseif what then CT_PICK.toggle(what) end
+        end})
+    -- 0.51: the food window
+    CT_FOODW.ui = NV.wrap(texts.new('', {
+        pos = {x = 500, y = 200},
+        bg = {visible = true, alpha = 220, red = 18, green = 20, blue = 28},
+        text = {font = 'Consolas', size = 10, alpha = 255, red = C.text[1], green = C.text[2], blue = C.text[3],
+            stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}},
+        flags = {draggable = true, bold = false, italic = false},
+        padding = 8,
+    }), 'text', {x = 500, y = 200})
+    NV.group({view = 'raise', block = CT_FOODW.ui, title = 'Food', in_events = true,
+        on_moved = function(x, y)
+            settings.ui.food_pos = {x = x, y = y}
+            save()
+        end,
+        button_lines = function()
+            local t = {}
+            for n in pairs(CT_FOODW.lines) do t[#t + 1] = n end
+            return t
+        end,
+        on_click = function(line, label)
+            local what = CT_FOODW.lines[line]
+            if what == '__close' and label == '[x]' then CT_FOODW.toggle(false)
+            elseif what == '__close' and label == '[<]' then CT_FOODW.page(-1)
+            elseif what == '__close' and label == '[>]' then CT_FOODW.page(1)
+            elseif what == '__tabs' and label then
+                for i, c in ipairs(CT_FOODW.CATS) do
+                    if label == '[' .. c[1] .. ']' then CT_FOODW.page(0, i) end
+                end
+            end
         end})
     -- 0.42: a window per section that can pop out, each with its own spot
     CT_POP.ui, CT_POP.placed = {}, {}
@@ -4780,7 +4909,7 @@ local function show_help()
         '  hatch <YYYY-MM-DD> | age <days> | watch (adds 1) | watches <n>',
         '  scold | walk | compete | undo watch|scold|walk|compete',
         '  feed | feed <food> [n] | unfeed <food> [n]   (feedings)  |  energy',
-        '  food [name|inv]   (what a food does for the chocobo)',
+        '  food [name|inv|window] (what a food does; window = the food window)',
         '  stories | story <name> [off] | conditions | guide ability <name>',
         '  chick | chick <clue> | chick reset|done   (lost chick quest)',
         '  careplan [plan] [days] | careplans [plan] | history choco | finds choco | friends | reminder on|off',
@@ -5191,6 +5320,10 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
             local fi = FOOD_INFO[f]
             windower.add_to_chat(207, string.format('  %-20s %s', f, fi and fi.effect or '?'))
         end
+        return true
+    end
+    if q == 'window' or q == 'win' or q == 'show' then
+        CT_FOODW.toggle()
         return true
     end
     if q == 'inv' or q == 'inventory' or q == 'bag' then
