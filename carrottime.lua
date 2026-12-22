@@ -826,59 +826,93 @@ function FOOD_BY_LOWER.find_in(text)
     return nil
 end
 
--- What each food does for a chocobo (//brain food <name>). From BG-Wiki's Chocobo
--- Raising page and item notes, FFXIclopedia's raising guide and the FFXIAH
--- "demystifying" thread. Stat effects from food are small: players report a
--- carrot often changes nothing you can see. `plan` ties it to the raising guide.
+-- What each food does for a chocobo (//brain food <name>). 0.50: every food has its
+-- own stats / aff (affection) / energy / hunger lines, '-' where it does nothing, and
+-- `seen` for what players measured. Sources: BG-Wiki's Chocobo Raising page, Ninian's
+-- raising guide v2 (FFXIAH, with FFXIclopedia's notes) and the FFXIAH "Demystifying
+-- Chocobo Raising Plans and Food" thread (2025-26). Food stat changes are small at best:
+-- in that thread most feeds changed no stat at all. `fills` = how many fill a starving
+-- chocobo. `plan` ties it to the raising guide.
 local FOOD_INFO = {
-    ['Gysahl Greens'] = {kind = 'Greens', effect = 'Lowers hunger, small boost to affection.',
-        note = 'Your chocobo\'s favourite greens are eaten in one gulp. Two greens in a day can make it sick the next day.'},
-    ['Sharug Greens'] = {kind = 'Greens', effect = 'Lowers hunger, good boost to affection.',
+    ['Gysahl Greens'] = {kind = 'Greens', effect = 'Fills (moderate), small boost to affection.',
+        stats = '-', aff = 'up, small', energy = '-', hunger = 'moderate; 3 fill a starving chocobo',
+        note = 'Each chocobo has a favourite green it eats in one gulp. Two greens in a day can make it sick the next day.'},
+    ['Sharug Greens'] = {kind = 'Greens', effect = 'Fills (moderate), big boost to affection, slight STR/END.',
+        stats = 'STR/END up slightly (Ninian)', aff = 'up, large', energy = '-', hunger = 'moderate; 4 fill a starving chocobo',
         note = 'Two greens in a day can make it sick the next day.',
         plan = 'Keep affection high: care plans work better with high affection.'},
-    ['Azouph Greens'] = {kind = 'Greens', effect = 'Lowers hunger, good boost to affection.',
-        note = 'A good filler when you run short of carrots. Two greens in a day can make it sick the next day.',
+    ['Azouph Greens'] = {kind = 'Greens', effect = 'Fills the most, big boost to affection, slight DSC/RCP.',
+        stats = 'DSC/RCP up slightly (Ninian)', aff = 'up, large', energy = '-', hunger = 'most filling; 2 fill a starving chocobo',
+        note = 'A good filler when you run short of carrots; 300 cruor in Abyssea. Two greens in a day can make it sick the next day.',
         plan = 'Keep affection high: care plans work better with high affection.'},
-    ['Vomp Carrot'] = {kind = 'Carrot', effect = 'Lowers hunger, small boost to Strength and Endurance.',
-        note = 'Very small: one tester saw +2 STR once and no change other times.',
+    ['Vomp Carrot'] = {kind = 'Carrot', effect = 'Fills, small boost to Strength and Endurance.',
+        stats = 'STR/END up, small (about +0.5 a carrot, Ninian)', aff = '-', energy = '-', hunger = '3 fill a starving chocobo',
+        seen = 'one tester +2 STR from 1 carrot, then nothing from 4 more; another +2 STR over 3; a red feed once raised STR and lowered RCP.',
         plan = 'Phase 1 (build STR/END): 3 a day. Not useful for DSC/RCP.'},
-    ['Zegham Carrot'] = {kind = 'Carrot', effect = 'Lowers hunger, small boost to Discernment and Receptivity.',
-        note = 'Very small. Fed daily it may slowly lower the physical stats (STR/END) a little.',
+    ['Zegham Carrot'] = {kind = 'Carrot', effect = 'Fills, small boost to Discernment and Receptivity.',
+        stats = 'DSC/RCP up, small (about +0.5 a carrot, Ninian)', aff = '-', energy = '-', hunger = '3 fill a starving chocobo',
+        seen = '3 carrots changed nothing; four birds fed them 1-2 weeks never moved a rank (maybe needs a DSC/RCP care plan).',
         plan = 'Phases 2-3 (trade STR/END for DSC/RCP). Skip it in phase 1.'},
-    ["San d'Orian Carrot"] = {kind = 'Carrot', effect = 'Lowers hunger, small boost to all stats.'},
-    ['Carrot Paste'] = {kind = 'Paste (chick food)', effect = 'Lowers hunger, boost to Strength and Endurance.',
-        note = 'Pastes are most filling for chicks, less so as the chocobo grows.',
+    ["San d'Orian Carrot"] = {kind = 'Carrot', effect = 'Fills; sources disagree on stats.',
+        stats = 'BG-Wiki / JP wiki: all four up, small; FFXIclopedia: END +1, STR -1', aff = '-', energy = '-',
+        hunger = '3 fill a starving chocobo', note = 'Unclear: Ninian suggests caution.'},
+    ['Carrot Paste'] = {kind = 'Paste (chick food)', effect = 'Fills fast, boost to Strength and Endurance, lowers DSC.',
+        stats = 'STR/END up, DSC down (Ninian)', aff = 'down if not a chick', energy = '-', hunger = 'fills fast as a chick, less as it grows',
         plan = 'Phase 1 as a chick (STR/END).'},
-    ['Herb Paste'] = {kind = 'Paste (chick food)', effect = 'Lowers hunger, helps cure illness.',
-        note = 'Pastes are most filling for chicks, less so as the chocobo grows.'},
-    ['Vegetable Paste'] = {kind = 'Paste (chick food)', effect = 'Lowers hunger, boost to Discernment and Receptivity.',
-        note = 'Pastes are most filling for chicks, less so as the chocobo grows.',
-        plan = 'DSC/RCP as a chick; not in phase 1.'},
-    ['Worm Paste'] = {kind = 'Paste (chick food)', effect = 'Lowers hunger, raises energy and affection, but lowers stats.'},
-    ['Gausebit Wildgrass'] = {kind = 'Medicine', effect = 'Helps heal wounds.',
-        note = 'Chocobos don\'t like medicine. Changes from food show up the next day.'},
-    ['Tokopekko Wildgrass'] = {kind = 'Medicine', effect = 'Helps it recover from illness.',
-        note = 'Chocobos don\'t like medicine. Changes from food show up the next day.'},
-    ['Garidav Wildgrass'] = {kind = 'Medicine', effect = 'Helps cure a stomachache.',
-        note = 'Chocobos don\'t like medicine. Changes from food show up the next day.'},
-    ['Cupid Worm'] = {kind = 'Worm', effect = 'Raises affection a lot, but lowers one stat a lot.',
-        plan = 'Avoid: the stat it lowers is random.'},
-    ['Gregarious Worm'] = {kind = 'Worm', effect = 'Restores about 25% energy and fills it up completely.'},
+    ['Herb Paste'] = {kind = 'Paste (chick food)', effect = 'Fills, helps cure illness.',
+        stats = '-', aff = 'down if not a chick', energy = '-', hunger = 'fills well as a chick, less as it grows'},
+    ['Vegetable Paste'] = {kind = 'Paste (chick food)', effect = 'Fills, boost to Discernment and Receptivity.',
+        stats = 'DSC/RCP up (BG-Wiki; Ninian lists affection instead)', aff = 'up (Ninian); down if not a chick', energy = '-',
+        hunger = 'fills well as a chick, less as it grows', plan = 'DSC/RCP as a chick; not in phase 1.'},
+    ['Worm Paste'] = {kind = 'Paste (chick food)', effect = 'Fills, raises energy and affection a lot, lowers stats.',
+        stats = 'down', aff = 'up, large (down if not a chick)', energy = 'up', hunger = 'fills well as a chick, less as it grows',
+        note = 'Also heals it slightly.'},
+    ['Gausebit Wildgrass'] = {kind = 'Medicine', effect = 'Heals wounds (cures Injured).',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
+        note = 'Chocobos don\'t like medicine. Given to a full chocobo it does nothing and is lost. Shows up the next day.'},
+    ['Tokopekko Wildgrass'] = {kind = 'Medicine', effect = 'Cures illness (Minor and Serious Illness).',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
+        note = 'Chocobos don\'t like medicine. Given to a full chocobo it does nothing and is lost. Shows up the next day.'},
+    ['Garidav Wildgrass'] = {kind = 'Medicine', effect = 'Cures a stomachache.',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
+        note = 'Rarely needed if you don\'t overfeed. Given to a full chocobo it does nothing and is lost.'},
+    ['Cupid Worm'] = {kind = 'Worm', effect = 'Raises affection a lot (about 3 levels), lowers one stat a lot.',
+        stats = 'one stat down a lot (one of the highest, Ninian)', aff = 'up, about 3 levels', energy = '-', hunger = '-',
+        note = 'No effect if the chocobo is perky or in high spirits. Only for a neglected bird.',
+        plan = 'Avoid unless it may run away: it costs your best stat.'},
+    ['Gregarious Worm'] = {kind = 'Worm', effect = 'Restores about 25% energy.',
+        stats = '-', aff = '-', energy = 'up, about 25%', hunger = 'fills it completely',
+        note = 'A Chocolixir does more.'},
     ['Parasite Worm'] = {kind = 'Worm', effect = 'Makes it hungrier and lowers one stat slightly.',
-        note = 'For a chick it also changes one colour (DNA) value at random.'},
+        stats = 'one random stat down slightly', aff = '-', energy = '-', hunger = 'hungrier: it can eat more',
+        note = 'Changes one colour (DNA) value at random.'},
     ['Chocolixir'] = {kind = 'Energy', effect = 'Refills energy to full.',
-        note = 'Two fill a starving chocobo; no effect if it\'s completely full. One, spend the energy, another = extra care in a day.'},
-    ['Hi-Chocolixir'] = {kind = 'Energy', effect = 'Refills energy to full.',
-        note = 'Three fill a starving chocobo.'},
-    ['Chocotonic'] = {kind = 'Stimulant', effect = 'Wakes a sleeping chocobo and restores stamina, but lowers affection slightly.'},
-    ['Celerity Salad'] = {kind = 'Salad', effect = 'Cures many conditions, including love sickness (In Love), and gives a boost to Discernment.'},
-    ['Tornado Salad'] = {kind = 'Salad', effect = 'Not documented (a "super deluxe salad created especially for chocobos").',
-        note = 'Doesn\'t restore the chocobo\'s HP.'},
+        stats = '-', aff = '-', energy = 'refills to full', hunger = '2 fill a starving chocobo; none if completely full',
+        note = 'Ninian: also cures status ailments. One, spend the energy, another = extra care in a day.'},
+    ['Hi-Chocolixir'] = {kind = 'Energy', effect = 'A high-grade Chocolixir: refills energy.',
+        stats = '-', aff = '-', energy = 'refills (not documented beyond the Chocolixir)', hunger = 'not documented',
+        note = 'No wiki or player data. 75 chocobucks.'},
+    ['Chocotonic'] = {kind = 'Stimulant', effect = 'Wakes a sleeping chocobo and restores stamina, lowers affection slightly.',
+        stats = '-', aff = 'down, slight', energy = 'stamina restored on use', hunger = '-',
+        note = 'Works at once (other foods show up the next day).'},
+    ['Celerity Salad'] = {kind = 'Salad', effect = 'Cures many conditions (In Love too), slight DSC, raises affection.',
+        stats = 'DSC up slightly (wikis; FFXIclopedia +4); players saw little or none', aff = 'up (players)', energy = '-', hunger = '-',
+        seen = 'with Tornado Salads: no stat change, affection up a level (to regards you as a parent); cured bored, sick and hurt.',
+        note = 'Also restores some HP. 50 chocobucks.'},
+    ['Tornado Salad'] = {kind = 'Salad', effect = 'Raises affection, cures conditions (players; the wiki has no effect).',
+        stats = 'none seen', aff = 'up (players)', energy = '-', hunger = '-',
+        seen = '2 Tornado + 1 Celerity: no stat change, affection up a level; cured bored, sick, hurt, maybe spoiled.',
+        note = 'Doesn\'t restore the chocobo\'s HP. 75 chocobucks.'},
     ['Potion'] = {kind = 'Other', effect = 'No known raising benefit.',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
         note = 'Force-feeding food, potions or other items does nothing useful and can give it a stomachache.'},
-    ['Lethe Potage'] = {kind = 'Soup', effect = 'Removes learned abilities.',
+    ['Lethe Potage'] = {kind = 'Soup', effect = 'Erases learned abilities.',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
+        note = '1-6 needed, works at once. An erased ability can\'t be learned again from its story unless born with it.',
         plan = 'Never in phases 3-4: it wipes the abilities you\'re learning.'},
-    ['Lethe Consomme'] = {kind = 'Soup', effect = 'Removes learned abilities.',
+    ['Lethe Consomme'] = {kind = 'Soup', effect = 'Erases learned abilities.',
+        stats = '-', aff = '-', energy = '-', hunger = '-',
+        note = '1-6 needed, works at once. An erased ability can\'t be learned again from its story unless born with it.',
         plan = 'Never in phases 3-4: it wipes the abilities you\'re learning.'},
 }
 
@@ -5201,6 +5235,12 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
     end
     if #cures > 0 then
         windower.add_to_chat(207, '  Cures: ' .. table.concat(cures, ', '))
+    end
+    for _, row in ipairs({{'Stats', 'stats'}, {'Affection', 'aff'}, {'Energy', 'energy'}, {'Hunger', 'hunger'},
+            {'Seen in play', 'seen'}}) do
+        if fi[row[2]] then
+            windower.add_to_chat(207, '  ' .. row[1] .. ': ' .. fi[row[2]])
+        end
     end
     if fi.note then
         windower.add_to_chat(207, '  Note: ' .. fi.note)
