@@ -308,19 +308,6 @@ local function build()
     end
 
     rule()
-    section('Last races', n > 5 and (C.dim .. 'last 5 of ' .. n .. C.r) or '')
-    if n == 0 then
-        add(C.dim .. 'none yet: //brain race place <n> records one' .. C.r)
-    end
-    for i = math.max(1, n - 4), n do
-        local r = rec.results[i]
-        local pc = (r.place == 1 and C.good) or ((r.place or 9) <= 3 and C.accent) or C.text
-        add(C.dim .. (r.date or '?'):sub(6) .. '  ' .. C.r .. C.text .. pad((r.race or '?') .. (r.run and (' ' .. r.run) or ''), 18) .. C.r
-            .. pc .. pad(ordinal(r.place) .. (r.of and ('/' .. r.of) or ''), 8) .. C.r
-            .. C.dim .. (r.weather or '') .. C.r)
-    end
-
-    rule()
     local done = 0
     for _, o in ipairs(OFFICIAL) do if rec.cleared[o[1]] then done = done + 1 end end
     -- the header is clicked to collapse / expand the list (//brain racing official)
@@ -450,8 +437,7 @@ function G.tick()
             if not known then fr.fees[tostring(fr.count + 1)] = paid end
             fr.count = fr.count + 1
             save()
-            P.say(('Free Run %d today (%d gil). Next: %s.'):format(fr.count, paid,
-                next_fee(fr.count) and (next_fee(fr.count) .. ' gil') or 'not known yet'))
+            -- 0.48: no chat line (Valdimar); the racing window's Free line shows the count and next fee
         end
     end
     P.gil = gil

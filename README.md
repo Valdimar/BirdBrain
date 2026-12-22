@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 0.47  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 0.48  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v0.47.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v0.48.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -138,7 +138,6 @@ The **racing view** shows your chocobo's racing:
   entry in order: you as "You", then each opponent's STR/END/DSC/RCP ranks, orders (Pace, Spurt,
   Sprint) and abilities. An opponent's rank is **orange where it beats yours** and **green where
   yours is better**. Click the header's `[-]` / `[+]` to fold it, or `//brain racing next on|off`.
-- **Last races:** the last 5: date, race, place / field size, weather.
 - **Official races:** all 14 (Novice I to Dream Race) with the place needed, entry fee and prize,
   ticked off as you clear them. **Click the OFFICIAL RACES header** to fold the list away (`[+]`)
   or bring it back (`[-]`); `//brain racing official on|off` does the same. It stays as you left it.
