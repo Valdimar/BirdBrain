@@ -47,7 +47,7 @@ It's always 45 characters wide; long text wraps.
 | Section | Shows |
 | --- | --- |
 | Header | Chocobo name, version, stage, day, days to the next stage |
-| Energy | Energy 0-100 with a bar, walks and watches left (`~` = estimated since the last reading) |
+| Energy | Energy 0-100 with a bar across the window, 4 energy a cell (`~` = estimated since the last reading); walks and watches left are in `//brain energy` |
 | Food / Likes / Status | Food level from the check-up, feedings today, liked day type, conditions with their cure |
 | Stats | Each stat as `Poor \| F` with a bar towards its target; `^` / `v` marks a rank change in the last 2 days |
 | Today's care | Chick: walks until out of energy, then watches until out of energy. Older: walks |
@@ -94,7 +94,7 @@ Read from the trainer's menu data every time the menu opens. From Valdimar's log
   walk was refused at 29 and went through at 87. The addon learns these limits from your
   chocobo's results, separately for short, regular and long walks.
 - A watch needs at least 4 energy (refused at 3, went through at 4). The addon learns this limit
-  too, and shows 0 watches left below it or once a watch has been refused that day.
+  too, and `//brain energy` shows 0 watches left below it or once a watch has been refused that day.
 - An adult's energy starts each game day at the same value, whatever the time of day: 87 on two
   different days, both with Carry Packages set. It seems to refill at the daily reset, minus the
   care plan's energy cost (Carry Packages is a moderate cost; Rest should start the day at 100).

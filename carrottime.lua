@@ -2534,16 +2534,17 @@ local function build_panel()
     end
     add(stage_line)
 
-    -- Energy: 'Energy 27  ##........  walks 0  watches 8' ('~' = estimated)
+    -- Energy: 'Energy 27  #######################' (empty part dim; '~' = estimated). 0.49: no
+    -- walks / watches counts (Valdimar), so the bar runs the width of the window;
+    -- //brain energy still prints them.
     local e, est = energy_now()
     if e then
-        local filled = math.floor(e / 10 + 0.5)
+        local cells = 25   -- 4 energy a cell
+        local filled = math.max(0, math.min(cells, math.floor(e * cells / 100 + 0.5)))
         local ws = walk_status(e)
         local bar_col = (ws == 'yes' and C.good) or (ws == 'maybe' and C.text) or C.warn
         add(col(C.label, 'Energy ') .. col(est and C.dim or C.text, pad((est and '~' or '') .. e, 4))
-            .. col(bar_col, string.rep('#', filled)) .. col(C.dim, string.rep('.', 10 - filled))
-            .. col(C.label, '  walks ') .. col(C.text, ws == 'maybe' and '?' or walks_left(e))
-            .. col(C.label, '  watches ') .. col(C.text, watches_left(e)))
+            .. col(bar_col, string.rep('#', filled)) .. col(C.dim, string.rep('#', cells - filled)))
     end
 
     -- Food line: level from the check-up (green full, orange hungry, grey if not checked
