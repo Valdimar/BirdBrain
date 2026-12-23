@@ -1341,6 +1341,28 @@ local function bad_conditions()
     return out
 end
 
+-- 0.52 (Valdimar): sick = Minor or Serious Illness at today's check-up. Two greens in a
+-- day can make a chocobo sick, so while it's sick nothing suggests greens: the cure is
+-- Tokopekko Wildgrass, and affection comes from stories and watches instead.
+function CONDITIONS.sick()
+    if not settings or settings.conditions_date ~= today() then return false end
+    for _, c in ipairs(bad_conditions()) do
+        if c.name == 'Minor Illness' or c.name == 'Serious Illness' then return true end
+    end
+    return false
+end
+function CONDITIONS.greens(name)
+    return name == 'Gysahl Greens' or name == 'Sharug Greens' or name == 'Azouph Greens'
+end
+-- A condition's cure as shown: Depressed loses its greens while the chocobo is sick
+function CONDITIONS.cure_text(c, short)
+    if c.name == 'Depressed' and CONDITIONS.sick() then
+        return short and 'Raise affection: stories, watch over it (no greens: sick)'
+            or 'Raise affection: stories, watches, walks (no greens while sick)'
+    end
+    return short and (c.short or c.cure) or c.cure
+end
+
 -- Has today's cure for condition c been given? Returns what was given (a food
 -- name, 'competed', 'scolded') or nil. A food cure counts once any food its cure
 -- names was fed today; the condition itself only clears at a later check-up.
@@ -1598,7 +1620,7 @@ local function guide_step()
     if guard then
         return {plan = 'Basic Care', why = 'Affection ' .. guard .. '/8, not recovering',
             until_ = 'affection is 4/8',
-            daily = 'Greens, then stories and watches',
+            daily = CONDITIONS.sick() and 'Tokopekko Wildgrass, stories, watches' or 'Greens, then stories and watches',
             daily2 = 'until no energy; scold only if Spoiled',
             next = 'Back to phase ' .. p}
     end
@@ -2254,13 +2276,13 @@ local function next_advice()
     if settings.conditions_date == today() then
         for _, c in ipairs(bad_conditions()) do
             if not CONDITIONS.cure_given(c) then   -- v3.9: a cure given today isn't asked for again
-                return 'Cure ' .. c.name .. ': ' .. (c.short or c.cure)
+                return 'Cure ' .. c.name .. ': ' .. CONDITIONS.cure_text(c, true)
             end
         end
     end
     -- Low affection (0.39): greens first, then the usual walk, then stories / watches
     local af_lv = (settings.affection or {}).level
-    if af_lv and af_lv <= 4 and not full_today()
+    if af_lv and af_lv <= 4 and not full_today() and not CONDITIONS.sick()
         and fed_count('Sharug Greens') + fed_count('Azouph Greens') + fed_count('Gysahl Greens') == 0 then
         return 'Affection ' .. af_lv .. '/8: feed ' .. (guide_phase() == 1 and 'Sharug' or 'Azouph') .. ' Greens'
     end
@@ -2647,7 +2669,7 @@ local function build_panel()
                     if given then
                         add_wrapped('', 'Cure given: ' .. given .. ' (clears by a later check-up)', C.good, 7)
                     else
-                        add_wrapped('', 'Cure: ' .. c.cure, C.text, 7)
+                        add_wrapped('', 'Cure: ' .. CONDITIONS.cure_text(c), C.text, 7)
                     end
                 end
             end
@@ -3910,9 +3932,19 @@ local function record_food(name, n)
     day.fed[name] = v > 0 and v or nil
     -- v3.9: a food that cures a condition from today's check-up is noted as the
     -- cure; feeding it again the same day gets a warning (one is enough).
+    -- 0.52: greens while sick, or a second greens today (that can make it sick)
+    if n > 0 and CONDITIONS.greens(name) then
+        local g = 0
+        for f, k in pairs(day.fed) do if CONDITIONS.greens(f) then g = g + (tonumber(k) or 0) end end
+        if CONDITIONS.sick() then
+            err('careful: it\'s sick - greens won\'t help; feed Tokopekko Wildgrass (two greens a day can make it sick).')
+        elseif g >= 2 then
+            err('careful: ' .. g .. ' greens today - two greens in a day can make it sick tomorrow.')
+        end
+    end
     if n > 0 and settings.conditions_date == d then
         for _, c in ipairs(bad_conditions()) do
-            if c.cure:lower():find(name:lower(), 1, true) then
+            if CONDITIONS.cure_text(c):lower():find(name:lower(), 1, true) then
                 if before == 0 then
                     say('cure for ' .. c.name .. ' given (' .. name .. '). It should clear by a later check-up.')
                 else
@@ -4302,8 +4334,10 @@ windower.register_event('incoming text', function(original)
     local was = af.prev
     say('affection ' .. lv .. '/8 (' .. CT_AFF.LEVELS[lv] .. ')' .. (was and lv ~= was and (lv > was and ', up ' or ', DOWN ')
         .. math.abs(lv - was) .. ' since ' or '') .. (was and lv ~= was and 'last check' or '')
-        .. (lv <= 2 and (CT_AFF.guard() and ' - low and not recovering: set Basic Care (it takes a day or two), greens, stories and watches.'
-            or ' - low: greens, stories and watches every day.') or '.'))
+        .. (lv <= 2 and (CT_AFF.guard() and (' - low and not recovering: set Basic Care (it takes a day or two), '
+                .. (CONDITIONS.sick() and 'Tokopekko Wildgrass (sick: no greens), stories and watches.' or 'greens, stories and watches.'))
+            or (CONDITIONS.sick() and ' - low: stories and watches (sick: Tokopekko Wildgrass, no greens).'
+                or ' - low: greens, stories and watches every day.')) or '.'))
     save()
     update_ui()
 end)
@@ -4622,7 +4656,7 @@ windower.register_event('incoming text', function(original, modified, mode)
                             local given = CONDITIONS.cure_given(c)
                             say('condition: ' .. c.name .. (c.good and ' (good)'
                                 or (given and (' - cure already given today (' .. given .. ')'))
-                                or (c.cure and (' - cure: ' .. c.cure) or '')) .. '.')
+                                or (c.cure and (' - cure: ' .. CONDITIONS.cure_text(c)) or '')) .. '.')
                         end
                         break
                     end
@@ -5397,7 +5431,7 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         say('conditions - now: ' .. cur .. (settings.conditions_date ~= '' and (' (check-up ' .. settings.conditions_date .. ')') or ' (no check-up yet)'))
         for _, c in ipairs(CONDITIONS) do
             windower.add_to_chat(207, string.format('  %-28s %-17s %s', c.name, c.kind, c.effect))
-            windower.add_to_chat(207, '      ' .. (c.good and 'Good - no cure needed' or ('Cure: ' .. c.cure)))
+            windower.add_to_chat(207, '      ' .. (c.good and 'Good - no cure needed' or ('Cure: ' .. CONDITIONS.cure_text(c))))
         end
     -- //brain feed / feed <food> [n] / unfeed <food> [n]: feedings
     elseif command == 'feed' or command == 'unfeed' then
