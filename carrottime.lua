@@ -402,6 +402,7 @@ local defaults = {
         rate = 1.37,            -- energy recovered per hour (measured between visits)
     },
     friends = {},           -- [name] = meetings on walks (3 = a story)
+    friend_walk = {},       -- 1.8: [name] = 'short' | 'regular' | 'long', the walk it was met on
     learned_walk_options = {},  -- walk menu choices learned at other trainers
     history = {},           -- [YYYY-MM-DD] = snapshot of the day (see snapshot_today)
     card = false,           -- last read of this chocobo's card (see read_card)
@@ -1681,7 +1682,7 @@ local function guide_step()
                 if has_story(st) then
                     lines[#lines + 1] = 'Tell ' .. st.key .. ' story (' .. ability .. ')'
                 else
-                    lines[#lines + 1] = 'Get ' .. ability .. ': ' .. (st.how.all or st.how[settings.nation] or 'see //brain stories')
+                    lines[#lines + 1] = 'Get ' .. ability .. ': ' .. CT_FRIEND.progress(st)
                 end
             end
         end
@@ -1854,6 +1855,37 @@ function CT_PLAN.set(n)
     CT_PLAN.refresh()   -- update_ui, set further down
 end
 
+-- Walk friends (1.8, Valdimar): a story comes from meeting the same friend 3 times on one
+-- kind of walk, and which walk gives which story depends on the nation (STORIES.how). So
+-- each friend is tagged with the walk it was met on, and a story shows its own friends.
+CT_FRIEND = {}
+function CT_FRIEND.met(name)
+    local w = CT_FRIEND.walk
+    if w and os.time() - w.t <= 300 then
+        settings.friend_walk = settings.friend_walk or {}
+        settings.friend_walk[name] = w.kind
+    else
+        CT_FRIEND.pending = {name = name, t = os.time()}   -- the walk's result comes after
+    end
+end
+-- 'Regular walk' -> 'regular' for a story in this nation (nil: not from walks)
+function CT_FRIEND.kind(st)
+    local how = st.how.all or st.how[settings.nation]
+    return how and how:lower():match('^(%a+) walk$')
+end
+-- a story's progress: 'regular walks, Ice 2/3' (friends met on that walk)
+function CT_FRIEND.progress(st)
+    local how = st.how.all or st.how[settings.nation]
+    local k = CT_FRIEND.kind(st)
+    if not k then return how or 'see //brain stories' end
+    local fw, fr = settings.friend_walk or {}, {}
+    for name, n in pairs(settings.friends or {}) do
+        if fw[name] == k and tonumber(n) and n < 3 then fr[#fr + 1] = name .. ' ' .. n .. '/3' end
+    end
+    table.sort(fr)
+    return k .. ' walks' .. (#fr > 0 and (', ' .. table.concat(fr, ', ')) or ', no friend met yet')
+end
+
 -- the picks still to learn, as daily lines: tell the story, or where to get it
 function CT_PLAN.pick_lines()
     local lines = {}
@@ -1863,7 +1895,7 @@ function CT_PLAN.pick_lines()
             if has_story(st) then
                 lines[#lines + 1] = 'Tell ' .. st.key .. ' story (' .. ability .. ')'
             else
-                lines[#lines + 1] = 'Get ' .. ability .. ': ' .. (st.how.all or st.how[settings.nation] or 'see //brain stories')
+                lines[#lines + 1] = 'Get ' .. ability .. ': ' .. CT_FRIEND.progress(st)
             end
         end
     end
@@ -2924,6 +2956,17 @@ local function build_panel()
                 if has_story(st) then
                     owned[#owned + 1] = st.ability .. (SKIP_ABILITY[st.ability] and ' (not picked)' or '')
                 end
+            end
+            -- 1.8: stories for your picks still to get: their walk and friends
+            local need = {}
+            for _, ability in ipairs(CT_PICK.get()) do
+                local st = story_for_ability(ability)
+                if st and not settings.abilities[ability] and not has_story(st) then
+                    need[#need + 1] = ability .. ': ' .. CT_FRIEND.progress(st)
+                end
+            end
+            for i, l in ipairs(need) do
+                add_wrapped(i == 1 and 'Walks' or '', l, C.text, 10)
             end
             if #owned > 0 then
                 add_wrapped('Stories', table.concat(owned, ', '), C.text, 10)
@@ -4567,6 +4610,16 @@ windower.register_event('incoming chunk', function(id, data)
     -- Regular and long walks cost more than short ones: their limits are kept apart.
     local kind = ACTIONS.kinds[b(4)]
     local pre = ACTIONS.prefix[kind or '']
+    -- 1.8: walk friends are tagged with the walk they were met on (story per nation)
+    if action == 'walk' and kind and b(11) < 0x80 then
+        CT_FRIEND.walk = {kind = kind, t = os.time()}
+        local pf = CT_FRIEND.pending
+        if pf and os.time() - pf.t <= 120 then
+            settings.friend_walk = settings.friend_walk or {}
+            settings.friend_walk[pf.name] = kind
+            CT_FRIEND.pending = nil
+        end
+    end
     local kind_word = (kind and kind ~= 'short') and (kind .. ' ') or ''
     local st = settings.energy_stats
     local d = today()
@@ -5266,6 +5319,7 @@ windower.register_event('incoming text', function(original, modified, mode)
             last_friend_line, last_friend_time = low, now
             last_friend = friend
             settings.friends[friend] = math.min(3, (tonumber(settings.friends[friend]) or 0) + 1)
+            CT_FRIEND.met(friend)          -- 1.8: which walk it was met on
             save()
             update_ui()
             say('walk friend: ' .. friend .. ' ' .. settings.friends[friend] .. '/3.')
@@ -5389,7 +5443,7 @@ local function show_help()
         '  food [name|inv|window] (what a food does; window = the food window)',
         '  stories | story <name> [off] | conditions | guide ability <name>',
         '  chick | chick <clue> | chick reset|done   (lost chick quest)',
-        '  careplan [plan] [days] | careplans [plan] | history raise | finds choco | friends | reminder on|off',
+        '  careplan [plan] [days] | careplans [plan] | history raise | finds choco | friends | friend <name> short|regular|long | reminder on|off',
         '  ability <name> [off]',
         '  care | care <task> | done <task> | undo <task>   (feed exercise outing care story all)',
         '  note <text> | notes [clear]',
@@ -5707,14 +5761,39 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         say('walk finds: ' .. (#items > 0 and table.concat(items, ', ') or 'none yet')
             .. (today_finds ~= '' and (' | today: ' .. today_finds) or ''))
     -- //brain friends: walk friends met (3 meetings = a story)
-    elseif command == 'friends' then
-        local fr = {}
+    elseif command == 'friends' or command == 'friend' then
+        -- 1.8: //brain friend <name> short|regular|long sets the walk a friend was met on
+        local fw = settings.friend_walk or {}
+        settings.friend_walk = fw
+        local w = lower(args[#args] or '')
+        if #args >= 2 and (w == 'short' or w == 'regular' or w == 'long') then
+            local want = lower(table.concat(args, ' ', 1, #args - 1))
+            local hit
+            for name in pairs(settings.friends) do
+                if name:lower() == want then hit = name end
+            end
+            if not hit then
+                err('no walk friend "' .. want .. '" (//brain friends lists them).')
+                return true
+            end
+            fw[hit] = w
+            save()
+            update_ui()
+            say(hit .. ': met on ' .. w .. ' walks.')
+            return true
+        end
+        local fr, untagged = {}, false
         for name, n in pairs(settings.friends) do
-            fr[#fr + 1] = name .. ' ' .. n .. '/3' .. (n >= 3 and ' (story)' or '')
+            untagged = untagged or not fw[name]
+            fr[#fr + 1] = name .. ' ' .. n .. '/3 (' .. (fw[name] and (fw[name] .. ' walk') or 'walk not known') .. ')'
+                .. (n >= 3 and ' - story' or '')
         end
         table.sort(fr)
         say('walk friends: ' .. (#fr > 0 and table.concat(fr, ', ') or 'none met yet')
-            .. '. Meeting a friend 3 times on walks gives a story.')
+            .. '. Meeting a friend 3 times on one kind of walk gives a story.')
+        if untagged then
+            say('met before 1.8: //brain friend <name> short|regular|long sets its walk.')
+        end
     -- //brain reminder on|off: visit reminder when today's care isn't done
     elseif command == 'reminder' then
         local a = lower(args[1])

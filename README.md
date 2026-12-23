@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.7  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.8  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.7.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.8.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -132,10 +132,9 @@ free, the Abilities window opens with that pair ticked, for you to Save or chang
 
 ## Abilities
 
-A chocobo learns two abilities at most and keeps them, so BirdBrain asks which two you want. The
-**Abilities** window opens by itself the first time a new chocobo's raising view shows (or with
-`//brain abilities`): each of the six with what it does and where its story comes from, ticked
-`[x]` when picked, `[Save]` to keep them.
+A chocobo learns two abilities at most and keeps them, so BirdBrain asks which two you want, as
+step 4 of Setup (`//brain abilities` opens the **Abilities** window to change them later): each of
+the six with what it does and where its story comes from, ticked `[x]` when picked.
 
 | Ability | For | Does |
 | --- | --- | --- |
@@ -150,6 +149,14 @@ The plan then teaches only those two: the Stories line marks the others "not pic
 says which stories to tell. Learning needs DSC at D (64+), and whatever is learned first fills a
 slot for good, so tell only your picks. A chocobo raised before 0.45 starts with Treasure Finder +
 Auto-Regen picked.
+
+**Walks:** a story comes from meeting the same walk friend 3 times on one kind of walk, and which
+walk gives which story depends on the nation you raise in (Gallop's is regular walks in Bastok and
+Windurst, short walks in San d'Oria). Each friend is tagged with the walk it was met on, and the
+raising view's **Walks** line shows, for each pick whose story you don't hold yet, its walk and
+those friends: `Gallop: regular walks, Ice 2/3`. Bastok's long walks give two stories (Bore and
+Canter), so that walk can list two friends. `//brain friends` lists every friend and its walk;
+friends met before 1.8 have no walk yet: `//brain friend <name> short|regular|long` sets it.
 
 ## Racing
 
