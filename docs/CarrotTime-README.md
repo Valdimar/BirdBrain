@@ -52,7 +52,7 @@ It's always 45 characters wide; long text wraps.
 | Stats | Each stat as `Poor \| F` with a bar towards its target; `^` / `v` marks a rank change in the last 2 days |
 | Today's care | Chick: walks until out of energy, then watches until out of energy. Older: walks |
 | Plan | Guide phase, care plan to use, the goal, what to do daily, what's next, and the plan you set |
-| Abilities / Stories | Learned abilities, stories you hold (Burrow / Bore marked skip), walk friends |
+| Abilities / Stories | Learned abilities, stories you hold (abilities you didn't pick marked "not picked"); walk friends are in `//brain friends` |
 | Lost chick | Clues so far and who the owner can still be, with map positions |
 | Racing | Exact stat values from your chocobo card, riding speed and time, race record |
 | `>` line | The next thing to do: a cure, walks, watches, carrots, the plan |

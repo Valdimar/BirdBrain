@@ -1844,7 +1844,7 @@ function CT_PLAN.set(n)
     -- abilities aren't changed behind your back: the picker opens with the plan's pair
     -- suggested when it isn't what's picked and a slot is still free
     local sug = CT_PLAN.PICKS[n]
-    if sug and #active_abilities() < 2 then
+    if sug and #active_abilities() < 2 and not CT_PICK.from_setup then
         local cur = CT_PICK.get()
         if not ((cur[1] == sug[1] and cur[2] == sug[2]) or (cur[1] == sug[2] and cur[2] == sug[1])) then
             CT_PICK.show(sug)
@@ -2928,16 +2928,7 @@ local function build_panel()
             if #owned > 0 then
                 add_wrapped('Stories', table.concat(owned, ', '), C.text, 10)
             end
-            local fr = {}
-            for name, n in pairs(settings.friends) do
-                if tonumber(n) and n < 3 then
-                    fr[#fr + 1] = name .. ' ' .. n .. '/3'
-                end
-            end
-            table.sort(fr)
-            if #fr > 0 then
-                add_wrapped('Friends', table.concat(fr, ', '), C.text, 10)
-            end
+            -- 1.7 (Valdimar): no Friends line; walk friends are still counted (//brain friends)
 
             -- Lost chick quest in progress: clues and who it could be. Holding the diligent
             -- story (its reward) or knowing Treasure Finder means it's over (0.46).
@@ -3461,6 +3452,7 @@ function CT_SETUP.click(what)
     if what == '__back' then
         d.step = math.max(1, d.step - 1)
         if d.step == 2 and #CT_PLAN.STYLES[d.style] < 2 then d.step = 1 end
+        d.note = nil
     elseif what:sub(1, 6) == 'style:' then
         d.style = what:sub(7)
         d.plan = CT_PLAN.STYLES[d.style][1]
@@ -3469,6 +3461,35 @@ function CT_SETUP.click(what)
         d.plan, d.step = what:sub(6), 3
     elseif what == 'kamp:yes' or what == 'kamp:no' then
         d.kamp, d.step = what == 'kamp:yes', 4
+        -- 1.7: the abilities step: learned ones, then the saved picks or the plan's pair
+        if not d.picks then
+            d.picks = {}
+            for _, a in ipairs(CT_PICK.ORDER) do
+                if settings.abilities[a] then d.picks[#d.picks + 1] = a end
+            end
+            for _, a in ipairs(settings.ability_pick or CT_PLAN.PICKS[d.plan] or {}) do
+                local have = false
+                for _, x in ipairs(d.picks) do if x == a then have = true end end
+                if #d.picks < 2 and not have then d.picks[#d.picks + 1] = a end
+            end
+        end
+    elseif what:sub(1, 5) == 'pick:' then
+        local ab, p = what:sub(6), d.picks
+        if settings.abilities[ab] then
+            d.note = ab .. ' is learned already'
+        else
+            local at
+            for i, a in ipairs(p) do if a == ab then at = i end end
+            if at then table.remove(p, at); d.note = nil
+            elseif #p < 2 then p[#p + 1] = ab; d.note = nil
+            else
+                for i = #p, 1, -1 do
+                    if not settings.abilities[p[i]] then d.note = p[i] .. ' swapped for ' .. ab; p[i] = ab; break end
+                end
+            end
+        end
+    elseif what == '__picks' then
+        if #(d.picks or {}) < 2 then d.note = 'pick two first' else d.step, d.note = 5, nil end
     elseif what == '__finish' then
         return CT_SETUP.finish()
     end
@@ -3480,21 +3501,28 @@ function CT_SETUP.finish()
     settings.setup = {done = true, chocobo = retired and '__next' or settings.chocobo_name,
         style = d.style, plan = d.plan, kamp = d.kamp, at = os.time()}
     settings.kamp_kweh = d.kamp
-    CT_SETUP.open, CT_SETUP.draft = false, nil
-    save()
-    say('setup done: ' .. CT_PLAN.LABEL[d.plan] .. (d.kamp and ', Kamp Kweh daily' or '')
-        .. (retired and ' (for your next chocobo)' or '') .. '. //brain setup to change it.')
-    CT_PLAN.set(d.plan)   -- opens the ability picker when the plan's pair isn't picked
-    if not CT_PICK.open and #active_abilities() < 2 and current_stage() ~= 'Retired' then
-        CT_PICK.show(CT_PLAN.PICKS[d.plan])
+    -- 1.7: the abilities come from the setup's own step
+    if d.picks and #d.picks >= 2 then
+        settings.ability_pick = {d.picks[1], d.picks[2]}
+        settings.second_ability = d.picks[1] == 'Treasure Finder' and d.picks[2] or d.picks[1]
     end
+    CT_SETUP.open, CT_SETUP.draft = false, nil
+    CT_PICK.dismissed = true      -- picked here: the picker doesn't open by itself
+    save()
+    say('setup done: ' .. CT_PLAN.LABEL[d.plan] .. (d.picks and (', ' .. table.concat(d.picks, ' + ')) or '')
+        .. (d.kamp and ', Kamp Kweh daily' or '') .. (retired and ' (for your next chocobo)' or '')
+        .. '. //brain setup to change it.')
+    CT_PICK.from_setup = true     -- CT_PLAN.set: don't open the picker over it
+    CT_PLAN.set(d.plan)
+    CT_PICK.from_setup = nil
+    update_ui()
 end
 function CT_SETUP.text()
     local d = CT_SETUP.draft or {step = 1}
     local L, btn = {}, {200, 220, 255}
     CT_SETUP.lines = {}
     local function add(l, what) L[#L + 1] = l; CT_SETUP.lines[#L] = what end
-    add(col(C.label, pad('CHOCOBO SETUP  ' .. d.step .. '/4', 40))
+    add(col(C.label, pad('CHOCOBO SETUP  ' .. d.step .. '/5', 40))
         .. col(btn, d.step > 1 and '[<]  [x]' or '     [x]'), '__close')
     add('')
     if d.step == 1 then
@@ -3520,12 +3548,34 @@ function CT_SETUP.text()
         add(col(C.dim, 'A small boost to one stat, once a day.'))
         add('')
         add(col(d.kamp and C.good or btn, '[Yes]') .. '   ' .. col(d.kamp == false and C.good or btn, '[No]'), '__kamp')
+    elseif d.step == 4 then
+        add(col(C.text, 'Choose two abilities'))
+        add(col(C.dim, 'A chocobo learns 2 at most and keeps them;'))
+        add(col(C.dim, 'learning a story needs DSC D (64+).'))
+        local sug = CT_PLAN.PICKS[d.plan]
+        if sug then add(col(C.dim, 'Suggested for this plan: ' .. table.concat(sug, ' + '))) end
+        for _, a in ipairs(CT_PICK.ORDER) do
+            local info = CT_PICK.INFO[a]
+            local on = false
+            for _, x in ipairs(d.picks or {}) do if x == a then on = true end end
+            local st = story_for_ability(a)
+            add('')
+            add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 24))
+                .. col(on and C.good or btn, on and '[x]' or '[ ]'), 'pick:' .. a)
+            add('  ' .. col(C.dim, info[2]))
+            add('  ' .. (settings.abilities[a] and col(C.good, 'learned')
+                or col(C.dim, 'story: ' .. (st and story_how(st) or '?'))))
+        end
+        add('')
+        add(col(C.text, 'Picked: ' .. (#(d.picks or {}) > 0 and table.concat(d.picks, ' + ') or 'none')))
+        add(col(d.note and C.warn or C.dim, pad(d.note or (#(d.picks or {}) == 2 and '' or 'pick ' .. (2 - #(d.picks or {})) .. ' more'), 40))
+            .. col(btn, '[Next]'), '__picks')
     else
         add(col(C.text, 'Ready:'))
         add('  ' .. col(C.accent, CT_PLAN.LABEL[d.plan]) .. col(C.dim, '  ' .. CT_PLAN.ABOUT[d.plan]))
+        add('  ' .. col(C.text, 'Abilities: ') .. col(C.good, table.concat(d.picks or {}, ' + ')))
         add('  ' .. col(C.text, 'Kamp Kweh: ') .. col(d.kamp and C.good or C.dim, d.kamp and 'yes, reminded daily' or 'no'))
         add('')
-        add(col(C.dim, 'Next: the ability picker (two abilities).'))
         add(col(C.dim, pad('', 34)) .. col(btn, '[Finish]'), '__finish')
     end
     return table.concat(L, '\n')
