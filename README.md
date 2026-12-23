@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 0.53  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 0.54  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v0.53.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v0.54.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -142,6 +142,14 @@ The **racing view** shows your chocobo's racing:
   ticked off as you clear them. **Click the OFFICIAL RACES header** to fold the list away (`[+]`)
   or bring it back (`[-]`); `//brain racing official on|off` does the same. It stays as you left it.
   The `[+]` / `[-]` lights up while the mouse is on it, like Nexus's buttons (game windows only).
+
+**Racing form:** the raising window's Racing section compares **Registered** (what the Circuit has
+on file, read from the race clerk's Chocobo Confirmation) with **New form** (what trading a new
+form would register). A CRA Racing Form holds the chocobo's exact stat values, like a chococard, so
+BirdBrain reads it from your inventory a moment after "Obtained: CRA racing form." and fills New
+form with those values. `//brain form` reads it again at any time (and says which ranks beat the
+registration); `//brain card` reads it too. Before the form is read, New form shows the ranks from
+your latest check-up. The reading follows Ivaar's chococard addon.
 
 **Results are kept per chocobo** (by name, in `data/raising/racing_<Character>.lua`), so a chocobo
 you raise later starts its own record. Each result also keeps the race, the weather and the field

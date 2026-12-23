@@ -300,6 +300,8 @@
                                       data/<Character>_history.csv
       //brain card [n]                  Read chocobo cards in your inventory /
                                       link card n to this chocobo
+      //brain form                      Read the CRA Racing Form in your inventory
+                                      into the Racing section (New form)
       //brain paddock                   Show the chocobo you're viewing in the
                                       Chocobo Circuit paddocks
       //brain reset choco confirm             Wipe this character's chocobo data
@@ -2899,7 +2901,8 @@ local function build_panel()
                 end
                 local new_ranks, new_values, new_when
                 if form and form.date and (not reg or (reg.date or '') <= form.date) and form.ranks then
-                    new_ranks, new_values, new_when = form.ranks, form.values, 'form made ' .. form.date:sub(6) .. ', not traded'
+                    new_ranks, new_values, new_when = form.ranks, form.values,
+                        (form.read and 'form read ' .. form.read:sub(6) or 'form made ' .. form.date:sub(6)) .. ', not traded'
                 else
                     new_ranks = settings.stats
                     new_values = (card and card.date == today()) and card.values or nil
@@ -3209,6 +3212,62 @@ function CT_PICK.text()
         .. col(btn, '[Save]'), '__save')
     return table.concat(L, '\n')
 end
+
+-- CRA Racing Form (0.54, Valdimar's ask, from Ivaar's chococard addon): the form
+-- (item 2402) carries the chocobo's exact stat values in its extdata, like a chococard
+-- (decode_card). Read it from the inventory into settings.race_form, so the Racing
+-- section's New form row shows what trading it in would register. A form for another
+-- chocobo (different fingerprint) is left alone. Returns the form read, or nil.
+function CARD.form_import(quiet)
+    if not settings then return nil end
+    local forms, pick = {}, nil
+    for _, f in ipairs(inventory_cards()) do
+        if f.id == 2402 then forms[#forms + 1] = f end
+    end
+    for _, f in ipairs(forms) do
+        if settings.card_fingerprint ~= '' and card_fingerprint(f.card) == settings.card_fingerprint then pick = f end
+    end
+    if not pick and (settings.card_fingerprint or '') == '' and #forms == 1 then pick = forms[1] end
+    if not pick then
+        if not quiet then
+            say(#forms == 0 and 'no CRA Racing Form in your inventory (get one: trainer -> Request documentation -> Racing form).'
+                or ('the CRA Racing Form' .. (#forms > 1 and 's' or '') .. ' in your inventory '
+                    .. (#forms > 1 and 'are' or 'is') .. ' for another chocobo.'))
+        end
+        return nil
+    end
+    local c = pick.card
+    local ranks = {}
+    for _, st in ipairs(STAT_NAMES) do ranks[st] = value_rank(c.values[st]) end
+    local old = settings.race_form
+    settings.race_form = {date = (old and old.date) or today(), read = today(), ranks = ranks,
+        values = c.values, abilities = c.abilities}
+    save()
+    update_ui()
+    if not quiet then
+        local v = c.values
+        say(string.format('racing form read: STR %d %s, END %d %s, DSC %d %s, RCP %d %s%s.',
+            v.strength, ranks.strength, v.endurance, ranks.endurance, v.discernment, ranks.discernment,
+            v.receptivity, ranks.receptivity, #c.abilities > 0 and ('; ' .. table.concat(c.abilities, ' & ')) or ''))
+        local reg = settings.race_reg
+        if reg and reg.ranks then
+            local up = {}
+            for _, st in ipairs(STAT_NAMES) do
+                if rank_value(ranks[st]) > rank_value(reg.ranks[st]) then up[#up + 1] = STAT_LABELS[st] end
+            end
+            say(#up > 0 and ('better than registered: ' .. table.concat(up, ', ') .. ' - trade it to the race clerk.')
+                or 'no rank better than the registration.')
+        end
+    end
+    return c
+end
+-- read the form a moment after "Obtained: CRA racing form." (the item lands after the line)
+windower.register_event('prerender', function()
+    if CARD.form_at and os.clock() >= CARD.form_at then
+        CARD.form_at = nil
+        CARD.form_import(false)
+    end
+end)
 
 -- The food window (0.51, Valdimar's ask): every raising food and what it does, a tab
 -- per kind of food. Its data is FOOD_INFO (//brain food <name> prints the same).
@@ -4227,6 +4286,7 @@ windower.register_event('incoming text', function(original)
         for _, st in ipairs(STAT_NAMES) do ranks[st] = settings.stats[st] end
         local cv = settings.card and settings.card.date == today() and settings.card.values or nil
         settings.race_form = {date = today(), ranks = ranks, values = cv}
+        CARD.form_at = os.clock() + 2      -- 0.54: then read the form's real values
         dbg('racing form made')
         save()
         update_ui()
@@ -4967,7 +5027,7 @@ local function show_help()
         '  Racing: racing [on|off|auto] (window) | race place <n> [of <m>] | race win | race history',
         '    race undo | freerun [n] | cleared <race> [off] | racers [name]   (see //brain help)',
         '  export choco   (daily history to data/raising/<Character>_history.csv)',
-        '  card | card <n>   (read / link a chocobo card)  |  paddock',
+        '  card | card <n>   (read / link a chocobo card)  |  form (read the CRA Racing Form)  |  paddock',
         '  reset choco confirm   (wipes this character\'s chocobo data)',
     }
     for _, l in ipairs(lines) do
@@ -5599,6 +5659,7 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         else
             say('type //brain card <number> to link one to ' .. settings.chocobo_name .. '.')
         end
+        CARD.form_import(true)          -- 0.54: a CRA Racing Form among them fills New form
     -- //brain paddock: the chocobo being viewed in the Chocobo Circuit paddocks
     elseif command == 'paddock' or command == 'padock' then
         show_paddock()
@@ -5608,6 +5669,15 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
     else
         return false
     end
+    return true
+end
+
+-- //brain form (0.54): read the CRA Racing Form in your inventory
+COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
+    if command ~= 'form' and command ~= 'raceform' then
+        return false
+    end
+    CARD.form_import(false)
     return true
 end
 
