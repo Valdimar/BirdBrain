@@ -1983,6 +1983,22 @@ local function decode_card(str)
     c.gender = CARD.GENDER[read_bits(str, 7, 0, 1)] or '?'
     c.color = CARD.COLOR[read_bits(str, 7, 1, 3)] or '?'
     c.jockey = read_bits(str, 7, 4, 3)
+    -- 0.55: the name, bytes 12-23 packed 6 bits a character, high bit first (Windower's
+    -- extdata tools.sig.decode): 1-10 digits, 11-36 A-Z, 37-62 a-z, 0 ends it
+    if #str >= 24 then
+        local bits, name = {}, ''
+        for i = 13, 24 do
+            local b = str:byte(i)
+            for k = 7, 0, -1 do bits[#bits + 1] = math.floor(b / 2 ^ k) % 2 end
+        end
+        for i = 1, #bits - 5, 6 do
+            local v = 0
+            for k = 0, 5 do v = v * 2 + bits[i + k] end
+            if v == 0 or v == 63 then break end
+            name = name .. (v <= 10 and string.char(47 + v) or v <= 36 and string.char(54 + v) or string.char(60 + v))
+        end
+        if name ~= '' then c.name = name end
+    end
     return c
 end
 
@@ -2087,20 +2103,18 @@ local function read_card(quiet)
 end
 
 -- Print one card's details in chat (used by //brain card and //brain paddock).
-local function print_card(title, c)
+local function print_card(title, c, name)
+    -- 0.55 (Valdimar): short - name | gender, the four stats, abilities, personality
     local v = c.values
-    windower.add_to_chat(207, title .. ' - ' .. c.gender .. ', ' .. c.color
-        .. ' (DNA ' .. table.concat(c.dna, ' ') .. ')')
+    local SH = {strength = 'STR', endurance = 'END', discernment = 'DSC', receptivity = 'RCP'}
+    if title and title ~= '' then windower.add_to_chat(207, title) end
+    windower.add_to_chat(207, (c.name or name or settings.chocobo_name or 'Chocobo') .. ' | ' .. c.gender)
     for _, stat in ipairs(STAT_NAMES) do
-        windower.add_to_chat(207, string.format('  %-12s %3d  %s', STAT_LABELS[stat], v[stat],
-            rank_text(value_rank(v[stat]))))
+        local r = value_rank(v[stat])
+        windower.add_to_chat(207, string.format('%s: %3d %s (%s) %d/32', SH[stat], v[stat], RANK_WORD[r] or '?', r, v[stat] % 32))
     end
-    windower.add_to_chat(207, '  Abilities: ' .. (#c.abilities > 0 and table.concat(c.abilities, ' & ') or 'none'))
-    windower.add_to_chat(207, '  Personality: ' .. c.temperament)
-    windower.add_to_chat(207, '  Weather: likes ' .. c.prefers .. ', dislikes ' .. c.dislikes)
-    local r = ride_stats(c)
-    windower.add_to_chat(207, string.format('  Riding: %.1f%% speed, %d min (race silks: %.1f%%, %d min)',
-        r.speed, r.time, r.speed_silks, r.time_silks))
+    windower.add_to_chat(207, 'Abilities: ' .. (#c.abilities > 0 and table.concat(c.abilities, ' & ') or 'None'))
+    windower.add_to_chat(207, 'Personality: ' .. c.temperament)
 end
 
 -- //brain paddock: the chocobo being viewed at the Chocobo Circuit paddocks
@@ -2138,7 +2152,7 @@ local function show_paddock()
     end
     -- Names are padded with zero bytes.
     name = (name or ''):gsub('%z.*$', '')
-    print_card('Paddock: ' .. (name ~= '' and name or 'chocobo'), decode_card(data))
+    print_card('Paddock', decode_card(data), name ~= '' and name or 'Chocobo')
 end
 
 ------------------------------------------------------------------------
@@ -3218,7 +3232,7 @@ end
 -- (decode_card). Read it from the inventory into settings.race_form, so the Racing
 -- section's New form row shows what trading it in would register. A form for another
 -- chocobo (different fingerprint) is left alone. Returns the form read, or nil.
-function CARD.form_import(quiet)
+function CARD.form_import(quiet, title)
     if not settings then return nil end
     local forms, pick = {}, nil
     for _, f in ipairs(inventory_cards()) do
@@ -3245,10 +3259,7 @@ function CARD.form_import(quiet)
     save()
     update_ui()
     if not quiet then
-        local v = c.values
-        say(string.format('racing form read: STR %d %s, END %d %s, DSC %d %s, RCP %d %s%s.',
-            v.strength, ranks.strength, v.endurance, ranks.endurance, v.discernment, ranks.discernment,
-            v.receptivity, ranks.receptivity, #c.abilities > 0 and ('; ' .. table.concat(c.abilities, ' & ')) or ''))
+        print_card('[BirdBrain] ' .. (title or 'CRA Racing Form'), c)
         local reg = settings.race_reg
         if reg and reg.ranks then
             local up = {}
@@ -3265,7 +3276,23 @@ end
 windower.register_event('prerender', function()
     if CARD.form_at and os.clock() >= CARD.form_at then
         CARD.form_at = nil
-        CARD.form_import(false)
+        CARD.form_import(false, 'New CRA form detected')
+    end
+    -- 0.55: a new chococard: read it (it updates the stats when it's this chocobo's)
+    if CARD.card_at and os.clock() >= CARD.card_at then
+        CARD.card_at = nil
+        read_card(true)
+        local pick
+        for _, f in ipairs(inventory_cards()) do
+            if f.id == 2339 or f.id == 2342 then
+                if not pick or card_fingerprint(f.card) == settings.card_fingerprint then pick = f end
+            end
+        end
+        if pick then
+            print_card('[BirdBrain] New Chococard detected', pick.card)
+            save()
+            update_ui()
+        end
     end
 end)
 
@@ -4290,6 +4317,10 @@ windower.register_event('incoming text', function(original)
         dbg('racing form made')
         save()
         update_ui()
+        return
+    end
+    if text:lower():find('obtained: chococard', 1, true) then
+        CARD.card_at = os.clock() + 2      -- 0.55: read it once it's in the inventory
         return
     end
     local name = tostring(settings.chocobo_name or '')
