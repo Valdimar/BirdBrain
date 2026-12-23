@@ -3126,12 +3126,8 @@ local function update_ui()
         shown = talking or peek or os.clock() < peek_until
     end
 
-    if shown then
-        ui:show()
-    else
-        ui:hide()
-    end
-    -- the setup window (1.5): first load, and for the next chocobo
+    -- the setup window (1.5): first load, and for the next chocobo. 1.6 (Valdimar): while
+    -- it's up it's the only raising window; the others show once it's done or closed.
     if CT_SETUP.ui then
         if shown and not CT_SETUP.open and not CT_SETUP.dismissed and CT_SETUP.needed() then
             CT_SETUP.start()
@@ -3140,14 +3136,23 @@ local function update_ui()
         if shown and CT_SETUP.open then
             CT_SETUP.ui:text(CT_SETUP.text())
             if not CT_SETUP.placed then
-                local ax, ay = NV.anchor_pos()
-                CT_SETUP.ui:pos(math.max(0, (ax or 700) - 400), ay or 200)
+                local ax, ay = NV.anchor_pos()   -- where the raising window would be
+                CT_SETUP.ui:pos(ax or 700, ay or 200)
                 CT_SETUP.placed = true
             end
             CT_SETUP.ui:show()
-        else
-            CT_SETUP.ui:hide()
+            ui:hide()
+            if CT_PICK.ui then CT_PICK.ui:hide() end
+            if CT_FOODW.ui then CT_FOODW.ui:hide() end
+            for _, w in pairs(CT_POP.ui or {}) do w:hide() end
+            return
         end
+        CT_SETUP.ui:hide()
+    end
+    if shown then
+        ui:show()
+    else
+        ui:hide()
     end
     -- the ability picker (0.45): asked for by itself once, when no picks are saved
     if CT_PICK.ui then
@@ -3696,7 +3701,7 @@ local function create_ui()
         flags = {draggable = true, bold = false, italic = false},
         padding = 8,
     }), 'text', {x = 500, y = 200})
-    NV.group({view = 'raise', block = CT_SETUP.ui, title = 'Setup', in_events = true,
+    NV.group({view = 'raise', main = true, block = CT_SETUP.ui, title = 'Setup', in_events = true,   -- main: keeps the raising view up while it's the only window
         button_lines = function()
             local t = {}
             for n in pairs(CT_SETUP.lines) do t[#t + 1] = n end
