@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.4  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.5  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.4.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.5.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -86,6 +86,26 @@ Eight words mean something different in each half. On their own they're digging'
 | `//brain help`: digging commands | `//brain help choco`: raising commands |
 
 `//brain reload` saves both halves and reloads.
+
+## Setup
+
+The first time BirdBrain loads, a **Setup** window asks four things, one at a time:
+
+1. What kind of chocobo you're raising: **Racer**, **Digger** or **Combo**.
+2. Which plan for that kind, when there's more than one (racer #1 or racer #2).
+3. Whether you can do **Kamp Kweh**: another of your characters raising a hatched, named chocobo,
+   in the same zone (Gerahja in Bastok, Fonteloube in San d'Oria, Shaty-Monty in Windurst), for a
+   small boost to one stat once a day.
+4. **Finish**: the plan is set, and the ability picker opens with the plan's suggested pair.
+
+It's saved, so it doesn't come back for this chocobo. It opens again by itself for the next one:
+once this chocobo is fully raised (retired), or when a different chocobo is named. `//brain setup`
+opens it any time, and `[<]` goes back a step.
+
+**Kamp Kweh:** with it on, Today's care shows a **Kamp** line ("not yet - Gerahja" or "done
+today") and the suggestion line at the bottom reminds you. It's marked done when you talk to the
+Kamp NPC; `//brain kamp done` / `undo` fixes it by hand, `//brain kamp on|off` switches the
+reminder. The boost's size isn't known, so the plans' "a day" numbers don't count it.
 
 ## Raising plans
 

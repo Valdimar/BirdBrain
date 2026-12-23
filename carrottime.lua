@@ -2437,6 +2437,9 @@ local function next_advice()
         elseif left > 0 then
             return 'Feed ' .. left .. ' more Vomp Carrot' .. (left == 1 and '' or 's') .. ' today'
         end
+        if CT_SETUP.kamp_due() then
+            return 'Kamp Kweh today (a small boost to one stat)'
+        end
         return 'Plan: ' .. step.plan
     end
     return 'Plan: ' .. step.plan
@@ -2541,6 +2544,15 @@ CT_PICK = {ORDER = {'Treasure Finder', 'Bore', 'Burrow', 'Gallop', 'Canter', 'Au
         ['Canter']          = {'Racing',  'END counts one rank higher (stamina)'},
         ['Auto-Regen']      = {'Racing',  'regains stamina during a race'},
     }, lines = {}}
+-- 1.5 (Valdimar): the setup window - pick the chocobo type and plan, say whether
+-- Kamp Kweh is possible, then the ability picker. Shown on the first load, and again
+-- for the next chocobo once this one is fully raised (retired) or a new one is named.
+CT_SETUP = {lines = {}, KAMP_NPCS = {Fonteloube = "San d'Oria", Gerahja = 'Bastok', ['Shaty-Monty'] = 'Windurst'},
+    STYLE_ABOUT = {
+        racer  = {'Racer', 'speed and stamina for races and chocobucks'},
+        digger = {'Digger', 'more digs, fewer greens, rarer items'},
+        combo  = {'Combo', 'a digger built on racing stats (the original plan)'},
+    }}
 CT_FOODW = {lines = {}, CATS = {
     {'Greens', {'Gysahl Greens', 'Sharug Greens', 'Azouph Greens'}, 'Staple food; greens raise affection.'},
     {'Carrots', {'Vomp Carrot', 'Zegham Carrot', "San d'Orian Carrot"}, 'Small stat boosts (often none seen).'},
@@ -2849,6 +2861,8 @@ local function build_panel()
             end
             add(n('walk', 'Walk'))
             end
+            local kl = CT_SETUP.kamp_line()   -- 1.5: Kamp Kweh reminder
+            if kl then add(kl) end
         end
 
         if not compact and settings.ui.guide then
@@ -3117,10 +3131,28 @@ local function update_ui()
     else
         ui:hide()
     end
+    -- the setup window (1.5): first load, and for the next chocobo
+    if CT_SETUP.ui then
+        if shown and not CT_SETUP.open and not CT_SETUP.dismissed and CT_SETUP.needed() then
+            CT_SETUP.start()
+            return
+        end
+        if shown and CT_SETUP.open then
+            CT_SETUP.ui:text(CT_SETUP.text())
+            if not CT_SETUP.placed then
+                local ax, ay = NV.anchor_pos()
+                CT_SETUP.ui:pos(math.max(0, (ax or 700) - 400), ay or 200)
+                CT_SETUP.placed = true
+            end
+            CT_SETUP.ui:show()
+        else
+            CT_SETUP.ui:hide()
+        end
+    end
     -- the ability picker (0.45): asked for by itself once, when no picks are saved
     if CT_PICK.ui then
         if shown and not settings.ability_pick and not CT_PICK.open and not CT_PICK.dismissed
-            and current_stage() ~= 'Egg' then
+            and not CT_SETUP.open and current_stage() ~= 'Egg' then
             CT_PICK.show()
             return
         end
@@ -3382,6 +3414,145 @@ windower.register_event('prerender', function()
     end
 end)
 
+-- The setup window (1.5). settings.setup = {done, chocobo, style, plan, kamp, at}.
+function CT_SETUP.needed()
+    if not settings then return false end
+    local su = settings.setup
+    if not su or not su.done then return true end
+    local name = settings.chocobo_name or ''
+    if su.chocobo ~= name then
+        -- set up before the chocobo had its name, or for the next chocobo: adopt it
+        if su.chocobo == 'My Chocobo' or su.chocobo == '__next' or name == 'My Chocobo' then
+            su.chocobo = name
+            save()
+            return false
+        end
+        return true                      -- another chocobo than the one set up
+    end
+    -- this one is fully raised: set up the next one
+    return current_stage() == 'Retired'
+end
+function CT_SETUP.start()
+    local su = settings.setup or {}
+    local style = 'racer'
+    for st, list in pairs(CT_PLAN.STYLES) do
+        for _, n in ipairs(list) do if n == CT_PLAN.name() then style = st end end
+    end
+    CT_SETUP.draft = {step = 1, style = style, plan = CT_PLAN.name(),
+        kamp = su.kamp or settings.kamp_kweh or false}
+    CT_SETUP.open, CT_SETUP.dismissed = true, false
+    update_ui()
+end
+function CT_SETUP.close()
+    CT_SETUP.open, CT_SETUP.dismissed = false, true
+    say('setup closed - //brain setup opens it again.')
+    update_ui()
+end
+-- a click: step through, back, choose
+function CT_SETUP.click(what)
+    local d = CT_SETUP.draft
+    if not d then return end
+    if what == '__close' then return CT_SETUP.close() end
+    if what == '__back' then
+        d.step = math.max(1, d.step - 1)
+        if d.step == 2 and #CT_PLAN.STYLES[d.style] < 2 then d.step = 1 end
+    elseif what:sub(1, 6) == 'style:' then
+        d.style = what:sub(7)
+        d.plan = CT_PLAN.STYLES[d.style][1]
+        d.step = #CT_PLAN.STYLES[d.style] > 1 and 2 or 3
+    elseif what:sub(1, 5) == 'plan:' then
+        d.plan, d.step = what:sub(6), 3
+    elseif what == 'kamp:yes' or what == 'kamp:no' then
+        d.kamp, d.step = what == 'kamp:yes', 4
+    elseif what == '__finish' then
+        return CT_SETUP.finish()
+    end
+    update_ui()
+end
+function CT_SETUP.finish()
+    local d = CT_SETUP.draft
+    local retired = current_stage() == 'Retired'
+    settings.setup = {done = true, chocobo = retired and '__next' or settings.chocobo_name,
+        style = d.style, plan = d.plan, kamp = d.kamp, at = os.time()}
+    settings.kamp_kweh = d.kamp
+    CT_SETUP.open, CT_SETUP.draft = false, nil
+    save()
+    say('setup done: ' .. CT_PLAN.LABEL[d.plan] .. (d.kamp and ', Kamp Kweh daily' or '')
+        .. (retired and ' (for your next chocobo)' or '') .. '. //brain setup to change it.')
+    CT_PLAN.set(d.plan)   -- opens the ability picker when the plan's pair isn't picked
+    if not CT_PICK.open and #active_abilities() < 2 and current_stage() ~= 'Retired' then
+        CT_PICK.show(CT_PLAN.PICKS[d.plan])
+    end
+end
+function CT_SETUP.text()
+    local d = CT_SETUP.draft or {step = 1}
+    local L, btn = {}, {200, 220, 255}
+    CT_SETUP.lines = {}
+    local function add(l, what) L[#L + 1] = l; CT_SETUP.lines[#L] = what end
+    add(col(C.label, pad('CHOCOBO SETUP  ' .. d.step .. '/4', 40))
+        .. col(btn, d.step > 1 and '[<]  [x]' or '     [x]'), '__close')
+    add('')
+    if d.step == 1 then
+        add(col(C.text, 'What kind of chocobo are you raising?'))
+        for _, st in ipairs({'racer', 'digger', 'combo'}) do
+            local a = CT_SETUP.STYLE_ABOUT[st]
+            add('')
+            add(col(st == d.style and C.good or btn, '[' .. a[1] .. ']'), 'style:' .. st)
+            add('  ' .. col(C.dim, a[2]))
+        end
+    elseif d.step == 2 then
+        add(col(C.text, 'Which ' .. d.style .. ' plan?'))
+        for i, n in ipairs(CT_PLAN.STYLES[d.style]) do
+            add('')
+            add(col(n == d.plan and C.good or btn, '[' .. CT_PLAN.LABEL[n]:gsub(' plan$', '') .. ']'), 'plan:' .. n)
+            add('  ' .. col(C.dim, CT_PLAN.ABOUT[n]))
+        end
+    elseif d.step == 3 then
+        add(col(C.text, 'Can you do Kamp Kweh?'))
+        add(col(C.dim, 'Another of your characters raising a hatched, named'))
+        add(col(C.dim, 'chocobo, in the same zone: talk to Gerahja (Bastok),'))
+        add(col(C.dim, 'Fonteloube (San d\'Oria) or Shaty-Monty (Windurst).'))
+        add(col(C.dim, 'A small boost to one stat, once a day.'))
+        add('')
+        add(col(d.kamp and C.good or btn, '[Yes]') .. '   ' .. col(d.kamp == false and C.good or btn, '[No]'), '__kamp')
+    else
+        add(col(C.text, 'Ready:'))
+        add('  ' .. col(C.accent, CT_PLAN.LABEL[d.plan]) .. col(C.dim, '  ' .. CT_PLAN.ABOUT[d.plan]))
+        add('  ' .. col(C.text, 'Kamp Kweh: ') .. col(d.kamp and C.good or C.dim, d.kamp and 'yes, reminded daily' or 'no'))
+        add('')
+        add(col(C.dim, 'Next: the ability picker (two abilities).'))
+        add(col(C.dim, pad('', 34)) .. col(btn, '[Finish]'), '__finish')
+    end
+    return table.concat(L, '\n')
+end
+-- Kamp Kweh (1.5): done today? (marked when you talk to a Kamp NPC, or //brain kamp done)
+function CT_SETUP.kamp_due()
+    return settings and settings.kamp_kweh and settings.kamp_done ~= today()
+        and current_stage() ~= 'Egg' and current_stage() ~= 'Retired'
+end
+function CT_SETUP.kamp_line()
+    if not (settings and settings.kamp_kweh) or current_stage() == 'Egg' or current_stage() == 'Retired' then return nil end
+    local done = settings.kamp_done == today()
+    local who = settings.nation == 'Bastok' and 'Gerahja' or settings.nation == "San d'Oria" and 'Fonteloube'
+        or settings.nation == 'Windurst' and 'Shaty-Monty' or 'the Kamp NPC'
+    return col(C.text, 'Kamp ') .. col(done and C.good or C.warn, done and 'done today' or ('not yet - ' .. who))
+end
+windower.register_event('prerender', function()
+    if not (settings and settings.kamp_kweh) or settings.kamp_done == today() then return end
+    local now = os.clock()
+    if now < (CT_SETUP.kamp_t or 0) then return end
+    CT_SETUP.kamp_t = now + 1
+    local me = windower.ffxi.get_player()
+    if not me or me.status ~= 4 then return end
+    local t = windower.ffxi.get_mob_by_target('t')
+    if t and CT_SETUP.KAMP_NPCS[t.name] then
+        settings.kamp_done = today()
+        save()
+        say('Kamp Kweh noted for today (' .. t.name .. '). //brain kamp undo if you didn\'t play.')
+        update_ui()
+    end
+end)
+
 -- The food window (0.51, Valdimar's ask): every raising food and what it does, a tab
 -- per kind of food. Its data is FOOD_INFO (//brain food <name> prints the same).
 function CT_FOODW.toggle(value)
@@ -3515,6 +3686,31 @@ local function create_ui()
             if what == '__close' then CT_PICK.close()
             elseif what == '__save' then CT_PICK.save()
             elseif what then CT_PICK.toggle(what) end
+        end})
+    -- 1.5: the setup window
+    CT_SETUP.ui = NV.wrap(texts.new('', {
+        pos = {x = 500, y = 200},
+        bg = {visible = true, alpha = 220, red = 18, green = 20, blue = 28},
+        text = {font = 'Consolas', size = 10, alpha = 255, red = C.text[1], green = C.text[2], blue = C.text[3],
+            stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}},
+        flags = {draggable = true, bold = false, italic = false},
+        padding = 8,
+    }), 'text', {x = 500, y = 200})
+    NV.group({view = 'raise', block = CT_SETUP.ui, title = 'Setup', in_events = true,
+        button_lines = function()
+            local t = {}
+            for n in pairs(CT_SETUP.lines) do t[#t + 1] = n end
+            return t
+        end,
+        on_click = function(line, label)
+            local what = CT_SETUP.lines[line]
+            if what == '__close' then
+                CT_SETUP.click(label == '[<]' and '__back' or '__close')
+            elseif what == '__kamp' then
+                if label == '[Yes]' then CT_SETUP.click('kamp:yes') elseif label == '[No]' then CT_SETUP.click('kamp:no') end
+            elseif what then
+                CT_SETUP.click(what)
+            end
         end})
     -- 0.51: the food window
     CT_FOODW.ui = NV.wrap(texts.new('', {
@@ -5126,6 +5322,7 @@ local function show_help()
         '  help choco | status choco | compact choco | history raise | finds choco | export choco',
         '  debug choco [on|off] | reset choco confirm.  reload saves and reloads both halves.',
         '  guide | guide on|off | guide phase <1-4> | guide racer [1|2]|digger|combo | guide plans   (raising plan)',
+        '  setup (choose the chocobo type, plan, Kamp Kweh)  |  kamp on|off|done|undo',
         '  mode npc|always | show | hide | toggle | compact choco | pos <x> <y> | status choco',
         '  npc | npc add <name> | npc remove <name>   (NPCs that open the panel)',
         '  debug choco [on|off]   (record everything to data/raising/debug/ for troubleshooting)',
@@ -5818,6 +6015,36 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
     else
         return false
     end
+    return true
+end
+
+-- //brain setup (1.5): the setup window; //brain kamp on|off|done|undo
+COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
+    if command == 'setup' then
+        CT_SETUP.start()
+        return true
+    end
+    if command ~= 'kamp' and command ~= 'kampkweh' then
+        return false
+    end
+    local a = lower(args[1] or '')
+    if a == 'on' or a == 'off' then
+        settings.kamp_kweh = a == 'on'
+        if settings.setup then settings.setup.kamp = settings.kamp_kweh end
+        say('Kamp Kweh reminder ' .. a .. '.')
+    elseif a == 'done' then
+        settings.kamp_done = today()
+        say('Kamp Kweh marked done for today.')
+    elseif a == 'undo' then
+        settings.kamp_done = nil
+        say('Kamp Kweh not done today.')
+    else
+        say('Kamp Kweh: ' .. (settings.kamp_kweh and ((settings.kamp_done == today()) and 'done today' or 'not done today') or 'off')
+            .. '.  //brain kamp on|off|done|undo')
+        return true
+    end
+    save()
+    update_ui()
     return true
 end
 
