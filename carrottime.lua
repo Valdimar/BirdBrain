@@ -115,7 +115,7 @@
             - Care plan tracking: //brain careplan <plan> [days]; the panel shows
               the plan you set, its day, and whether it matches the guide.
             - Stat changes: a ^ / v marks a stat that changed rank in the last
-              2 days; //brain history choco lists the days and every rank change.
+              2 days; //brain history raise lists the days and every rank change.
             - Walk finds ("found this on one of your walks") and walk friends
               ("getting along well with Chaos", 3 meetings = a story) are
               tracked; //brain finds choco, //brain friends.
@@ -282,7 +282,7 @@
       //brain careplan [plan] [days]     Record the care plan you set at the trainer
       //brain careplans [plan]          What each care plan does to stats,
                                       affection and energy
-      //brain history choco                   Last days and every stat rank change
+      //brain history raise                   Last days and every stat rank change
       //brain finds choco | friends           Walk finds / walk friends (3 = a story)
       //brain reminder on|off           Visit reminder when care isn't done
       //brain note <text>               Add a note
@@ -1057,7 +1057,7 @@ local function watches_blocked()
     return e ~= nil and watches_left(e) == 0
 end
 
--- Remember a stat's rank change for the panel marker and //brain history choco.
+-- Remember a stat's rank change for the panel marker and //brain history raise.
 local function note_stat_change(stat, old, new)
     if old and new and old ~= new then
         settings.stat_changes[stat] = {from = old, to = new, date = today(), day = current_age()}
@@ -5047,7 +5047,7 @@ end)
 local function show_help()
     local lines = {
         'Chocobo raising commands (//brain <command>). Words digging also uses take "choco":',
-        '  help choco | status choco | compact choco | history choco | finds choco | export choco',
+        '  help choco | status choco | compact choco | history raise | finds choco | export choco',
         '  debug choco [on|off] | reset choco confirm.  reload saves and reloads both halves.',
         '  guide | guide on|off | guide phase <1-4> | guide racer|digger|combo   (raising plan)',
         '  mode npc|always | show | hide | toggle | compact choco | pos <x> <y> | status choco',
@@ -5061,7 +5061,7 @@ local function show_help()
         '  food [name|inv|window] (what a food does; window = the food window)',
         '  stories | story <name> [off] | conditions | guide ability <name>',
         '  chick | chick <clue> | chick reset|done   (lost chick quest)',
-        '  careplan [plan] [days] | careplans [plan] | history choco | finds choco | friends | reminder on|off',
+        '  careplan [plan] [days] | careplans [plan] | history raise | finds choco | friends | reminder on|off',
         '  ability <name> [off]',
         '  care | care <task> | done <task> | undo <task>   (feed exercise outing care story all)',
         '  note <text> | notes [clear]',
@@ -5318,7 +5318,7 @@ end
 
 -- Commands, part 4 (split up: Lua 5.1 allows a function only 60 outside variables)
 COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
-    -- //brain history choco: recent days and every stat rank change
+    -- //brain history raise: recent days and every stat rank change
     if command == 'history' then
         local dates = {}
         for d in pairs(settings.history) do

@@ -147,7 +147,7 @@ Use `//brain` (or `//birdbrain`) followed by a command. `//brain help` shows a s
 |---------|------|
 | `status` | One-line summary of this session. |
 | `finds` | Every item in the panel's list, in chat. |
-| `history [days \| date \| today]` | Daily log: `history` (7 days), `history 14`, `history 20261110`, `history today`. |
+| `history dig [days \| date \| today]` | Daily log: `history dig` (7 days), `history dig 14`, `history dig 20261110`, `history dig today`. |
 | `zone` / `zone all` | Drop rates here (or in every zone) at your Wing rank. |
 | `prices` | Vendor prices, with each city's price. |
 | `price <item> <gil>` | Set a price by hand (0 clears it). |
@@ -425,7 +425,7 @@ When the log closes (`debug off`, or reloading), it ends with a list of **game l
 
 Fatigue resets at midnight JST, so BirdUp keeps one log per Japan day. If you dig several times in a day, every session goes into that day's single log.
 
-Each day records: digs, finds, misses, Discernment procs, fatigue and free digs, number of sessions, time spent digging, gil from vendor sales, currency rewards, your Wing Skill, and every item found. Use `//brain history` for a summary and `//brain history 20261101` for one day's items. The log is saved in `data/history_<name>.txt`.
+Each day records: digs, finds, misses, Discernment procs, fatigue and free digs, number of sessions, time spent digging, gil from vendor sales, currency rewards, your Wing Skill, and every item found. Use `//brain history dig` for a summary and `//brain history dig 20261101` for one day's items. The log is saved in `data/history_<name>.txt`.
 
 ---
 

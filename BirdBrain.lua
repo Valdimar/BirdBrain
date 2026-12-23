@@ -1,6 +1,6 @@
 _addon.name     = 'BirdBrain'
 _addon.author   = 'Valdimar @ Phoenix' -- auto-dig based on Velner/chocodig
-_addon.version  = '1.2'
+_addon.version  = '1.3'
 _addon.commands = {'birdbrain', 'brain'}
 
 -- BirdBrain: chocobo digging (BirdUp 5.4) and chocobo raising (CarrotTime
@@ -2659,7 +2659,7 @@ SETTINGS.help_text = {
         'Chocobo racing: racing [on|off|auto] (the window) | race [<race>] 4/8 | record | race history',
         '  race undo | freerun [n] | cleared <race> [off] | bucks (chocobucks shop) | racers [name] (racers seen at the Circuit)',
         'Chocobo raising: //brain help choco. Its commands are //brain <command> (food, watch, care,',
-        '  stat, mode, show...). Words digging also uses take "choco": status choco, history choco...',
+        '  stat, mode, show...). Words digging also uses take "choco": status choco, reset choco... (history: dig or raise)',
     },
     gear = {
         'gear                       show your digging gear and where it is',
@@ -2685,7 +2685,7 @@ SETTINGS.help_text = {
     info = {
         'status                  one-line summary of this session',
         'finds                   every item in the panel list, in chat',
-        'history [days | date]   daily log: history, history 14, history 20261110, history today',
+        'history dig [days | date]   daily log: history dig, history dig 14, history dig 20261110, history dig today',
         'zone [all]              drop rates here (or everywhere) at your Wing rank',
         'prices                  vendor prices, per city',
         'price <item> <gil>      set a price by hand (0 clears)',
@@ -3226,7 +3226,7 @@ COMMANDS[#COMMANDS + 1] = {function(cmd, a) return cmd == 'wing' end, function(c
             log('Wing Skill not seen yet. It updates when a skill-up shows in chat, or set it with //brain wing <level>.')
         end
 end}
--- //brain history [days | yyyymmdd | today]
+-- //brain history dig [days | yyyymmdd | today] (the routing above drops the 'dig')
 COMMANDS[#COMMANDS + 1] = {function(cmd, a) return cmd == 'history' end, function(cmd, a)
         today()
         -- 20261110 -> '2026-11-10'
@@ -3254,7 +3254,7 @@ COMMANDS[#COMMANDS + 1] = {function(cmd, a) return cmd == 'history' end, functio
             local days = {}
             for d in pairs(history) do days[#days + 1] = d end
             table.sort(days, function(x, y) return x > y end)
-            log(('Dig history, last %d day%s (JST days). //brain history <yyyymmdd> for items.'):format(
+            log(('Dig history, last %d day%s (JST days). //brain history dig <yyyymmdd> for items.'):format(
                 math.min(n, #days), math.min(n, #days) == 1 and '' or 's'))
             for i = 1, math.min(n, #days) do
                 local e = history[days[i]]
@@ -3332,6 +3332,17 @@ windower.register_event('addon command', function(cmd, ...)
     local shared = {help = true, status = true, reset = true, debug = true, export = true,
                     finds = true, history = true, compact = true}
     local second = (a[1] or ''):lower()
+    -- 1.3 (Valdimar): //brain history dig | raise
+    if cmd == 'history' then
+        if second == 'raise' or second == 'raising' or second == 'choco' or second == 'chocobo' then
+            return CT.command('history', unpack(a, 2))
+        elseif second == 'dig' or second == 'digging' then
+            table.remove(a, 1)
+        elseif second == '' then
+            log('//brain history dig [days | yyyymmdd | today]: the digging log.  //brain history raise: the raising days and stat changes.')
+            return
+        end
+    end
     if shared[cmd] and (second == 'choco' or second == 'chocobo') then
         return CT.command(cmd, unpack(a, 2))
     end

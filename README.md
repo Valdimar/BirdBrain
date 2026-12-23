@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.2  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.3  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.2.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.3.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -77,7 +77,7 @@ Eight words mean something different in each half. On their own they're digging'
 | Digging | Raising |
 | --- | --- |
 | `//brain status`: this dig session | `//brain status choco`: the chocobo's summary |
-| `//brain history`: daily dig log | `//brain history choco`: recent days and rank changes |
+| `//brain history dig`: daily dig log | `//brain history raise`: recent days, the card's numbers and rank changes |
 | `//brain finds`: items dug up | `//brain finds choco`: items found on walks |
 | `//brain export`: zone drop report | `//brain export choco`: daily history CSV |
 | `//brain compact`: smaller digging panel | `//brain compact choco`: smaller raising panel |
