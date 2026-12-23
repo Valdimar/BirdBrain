@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.3  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.4  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.3.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.4.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -89,14 +89,17 @@ Eight words mean something different in each half. On their own they're digging'
 
 ## Raising plans
 
-The raising guide has three plans; the raising view's second line says which one is on.
-`//brain guide racer`, `//brain guide digger` or `//brain guide combo` switches, and the phase is
-worked out again from the chocobo's stats and abilities. `//brain guide` prints the whole plan.
+The raising guide has a plan or more for each style (racer, digger, combo); the raising view's
+second line says which one is on. `//brain guide racer` (or `racer 1`), `//brain guide racer 2`,
+`//brain guide digger` or `//brain guide combo` switches, and the phase is worked out again from the
+chocobo's stats and abilities. `//brain guide plans` lists them all; `//brain guide` prints the
+whole plan.
 
 | Plan | Goal | Phases |
 | --- | --- | --- |
 | **combo** | A digger built off a racing-stat base (the original plan) | STR/END to S; trade them for DSC D; learn the picks; END/RCP up |
-| **racer** | A racer: STR = top speed, END = starting stamina, DSC = stamina drain and item timing, RCP = fewer accidents | STR/END to A; register, DSC/RCP to D; learn the picks; STR/END back to S and race for chocobucks (training tokens after day 64) |
+| **racer** (#1) | A racer: STR = top speed, END = starting stamina, DSC = stamina drain and item timing, RCP = fewer accidents | STR/END to A; register, DSC/RCP to D; learn the picks; STR/END back to S and race for chocobucks (training tokens after day 64) |
+| **racer #2** | The same racer, in the order that keeps the abilities in reach: stories need DSC D, and care plans stop raising stats on day 64 | DSC to D first (Listen to Music as a chick, Exhibit to the Public as an adult) while meeting the walk friends; learn the picks; STR/END to S before day 64 (Carry Packages, then Deliver Messages / Exercise in a Group); race. Phases 1 and 3 say how much a day the goal needs before day 64, from the latest card, and phase 1 warns when DSC is behind |
 | **digger** | A digger: END = max digs (200 at about 200 END), DSC = fewer greens, RCP = rarer items | END to S; DSC to D; learn the picks; RCP to A and DSC to B with END kept at S (re-register for riding after a rank goes up: digging stats only update then) |
 
 Switching plans never changes your ability picks by itself: if the new plan's suggested pair
