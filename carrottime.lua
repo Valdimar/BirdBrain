@@ -1655,7 +1655,7 @@ local function guide_step()
     -- the least it needs for stories to be learned (Valdimar).
     elseif p == 2 then
         return {plan = young and 'Listen to Music' or 'Exhibit to the Public',
-            why = (settings.race_reg and settings.race_reg.date) and ('Registered for racing ' .. settings.race_reg.date:sub(6) .. '; now trade')
+            why = (settings.race_reg and settings.race_reg.date) and ('Registered for racing ' .. CT_MD(settings.race_reg) .. '; now trade')
                 or 'Register for racing first, then trade', until_ = 'DSC is D (64+)',
             daily = 'Stories, then watches until no energy',
             daily2 = 'Tell only: ' .. table.concat(CT_PICK.get(), ', '),
@@ -1846,7 +1846,7 @@ function CT_PLAN.step(p, stage, young)
                 next = 'DSC/RCP to D'}
         elseif p == 2 then
             return {plan = young and 'Listen to Music' or 'Exhibit to the Public',
-                why = (settings.race_reg and settings.race_reg.date) and ('Registered ' .. settings.race_reg.date:sub(6) .. '; DSC D to learn')
+                why = (settings.race_reg and settings.race_reg.date) and ('Registered ' .. CT_MD(settings.race_reg) .. '; DSC D to learn')
                     or 'Register for racing, then DSC/RCP', until_ = 'DSC is D (64+)',
                 daily = 'Stories, then watches until no energy', daily2 = tell,
                 daily3 = 'Walk only if lonely', next = 'Learn abilities'}
@@ -2059,7 +2059,7 @@ local function apply_card(c, update)
         end
     end
     settings.card = {
-        date = today(), values = c.values, abilities = c.abilities,
+        date = today(), at = os.time(), values = c.values, abilities = c.abilities,
         temperament = c.temperament, prefers = c.prefers, dislikes = c.dislikes,
         gender = c.gender, color = c.color, dna = c.dna,
     }
@@ -2872,7 +2872,7 @@ local function build_panel()
             local card = settings.card
             if card or #settings.race_history > 0 then
                 add('')
-                add(section('Racing', card and col(C.dim, 'card read ' .. card.date:sub(6))
+                add(section('Racing', card and col(C.dim, 'card read ' .. CARD.md(card))
                     or col(C.dim, 'no card read')))
                 if card then
                     local v = card.values
@@ -2916,7 +2916,7 @@ local function build_panel()
                 local new_ranks, new_values, new_when
                 if form and form.date and (not reg or (reg.date or '') <= form.date) and form.ranks then
                     new_ranks, new_values, new_when = form.ranks, form.values,
-                        (form.read and 'form read ' .. form.read:sub(6) or 'form made ' .. form.date:sub(6)) .. ', not traded'
+                        (form.read and 'form read ' .. CARD.md(form, 'read_at', 'read') or 'form made ' .. CARD.md(form)) .. ', not traded'
                 else
                     new_ranks = settings.stats
                     new_values = (card and card.date == today()) and card.values or nil
@@ -2942,7 +2942,7 @@ local function build_panel()
                 if new_when then
                     add(col(C.label, pad('', 11)) .. col(C.dim, new_when))
                 elseif reg and reg.date then
-                    add(col(C.label, pad('', 11)) .. col(C.dim, 'registered ' .. reg.date:sub(6)
+                    add(col(C.label, pad('', 11)) .. col(C.dim, 'registered ' .. CARD.md(reg)
                         .. (new_values and '; numbers from today\'s card' or '')))
                 end
                 local wins, losses = race_totals()
@@ -3232,6 +3232,16 @@ end
 -- (decode_card). Read it from the inventory into settings.race_form, so the Racing
 -- section's New form row shows what trading it in would register. A form for another
 -- chocobo (different fingerprint) is left alone. Returns the form read, or nil.
+-- 0.56 (Valdimar): card / form / registration dates show the player's own date (MM-DD);
+-- records from before 0.56 have only the game day (Japan's) and show that
+function CARD.md(rec, at_key, date_key)
+    if not rec then return '' end
+    local at = rec[at_key or 'at']
+    if at then return os.date('%m-%d', at) end
+    local d = rec[date_key or 'date']
+    return d and d:sub(6) or '?'
+end
+CT_MD = CARD.md      -- for the guide code above CARD's declaration
 function CARD.form_import(quiet, title)
     if not settings then return nil end
     local forms, pick = {}, nil
@@ -3254,7 +3264,7 @@ function CARD.form_import(quiet, title)
     local ranks = {}
     for _, st in ipairs(STAT_NAMES) do ranks[st] = value_rank(c.values[st]) end
     local old = settings.race_form
-    settings.race_form = {date = (old and old.date) or today(), read = today(), ranks = ranks,
+    settings.race_form = {date = (old and old.date) or today(), at = old and old.at, read = today(), read_at = os.time(), ranks = ranks,
         values = c.values, abilities = c.abilities}
     save()
     update_ui()
@@ -4312,7 +4322,7 @@ windower.register_event('incoming text', function(original)
         local ranks = {}
         for _, st in ipairs(STAT_NAMES) do ranks[st] = settings.stats[st] end
         local cv = settings.card and settings.card.date == today() and settings.card.values or nil
-        settings.race_form = {date = today(), ranks = ranks, values = cv}
+        settings.race_form = {date = today(), at = os.time(), ranks = ranks, values = cv}
         CARD.form_at = os.clock() + 2      -- 0.54: then read the form's real values
         dbg('racing form made')
         save()
@@ -4331,7 +4341,7 @@ windower.register_event('incoming text', function(original)
             ranks = {}
             for _, st in ipairs(STAT_NAMES) do ranks[st] = settings.stats[st] end
         end
-        settings.race_reg = {date = today(), ranks = ranks, values = f and f.values}
+        settings.race_reg = {date = today(), at = os.time(), ranks = ranks, values = f and f.values}
         settings.race_form = nil
         say(name .. ' registered for racing.')
         save()
@@ -4366,7 +4376,7 @@ windower.register_event('incoming text', function(original)
     if n < 4 then
         return
     end
-    local reg = settings.race_reg or {date = today()}
+    local reg = settings.race_reg or {date = today(), at = os.time()}
     reg.ranks, reg.seen = ranks, today()
     settings.race_reg = reg
     dbg('registered stats (Chocobo Circuit card): ' .. ranks.strength .. ' / ' .. ranks.endurance .. ' / ' .. ranks.discernment .. ' / ' .. ranks.receptivity)
@@ -5569,7 +5579,7 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         else
             local ranks = {}
             for _, st in ipairs(STAT_NAMES) do ranks[st] = settings.stats[st] end
-            settings.race_reg = {date = today(), ranks = ranks}
+            settings.race_reg = {date = today(), at = os.time(), ranks = ranks}
             say(tostring(settings.chocobo_name) .. ' marked as registered for racing today.')
         end
         save()

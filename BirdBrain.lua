@@ -1,6 +1,6 @@
 _addon.name     = 'BirdBrain'
 _addon.author   = 'Valdimar @ Phoenix' -- auto-dig based on Velner/chocodig
-_addon.version  = '1.0'
+_addon.version  = '1.1'
 _addon.commands = {'birdbrain', 'brain'}
 
 -- BirdBrain: chocobo digging (BirdUp 5.4) and chocobo raising (CarrotTime
