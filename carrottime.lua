@@ -5329,12 +5329,27 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
             say('no history yet.')
             return true
         end
-        say('last days (STR/END/DSC/RCP):')
+        say('last days (STR/END/DSC/RCP; numbers on days a card or form was read, + change since the last one):')
+        local last
         for i = math.max(1, #dates - 9), #dates do
             local h = settings.history[dates[i]]
-            windower.add_to_chat(207, string.format('  %s day %-3s %-2s/%-2s/%-2s/%-2s  walks %s watches %s fed %s%s',
-                dates[i]:sub(6), tostring(h.day or '?'), h.strength or '?', h.endurance or '?',
-                h.discernment or '?', h.receptivity or '?', tostring(h.walks or 0), tostring(h.watches or 0),
+            local st
+            if h.values and h.values.strength then
+                -- 1.2: the card's exact values, with the change since the last card day
+                local parts = {}
+                for _, k in ipairs(STAT_NAMES) do
+                    local v = tonumber(h.values[k]) or 0
+                    local dv = last and (v - (tonumber(last[k]) or v)) or 0
+                    parts[#parts + 1] = v .. (dv ~= 0 and string.format('(%+d)', dv) or '')
+                end
+                st = table.concat(parts, '/')
+                last = h.values
+            else
+                st = string.format('%s/%s/%s/%s', h.strength or '?', h.endurance or '?', h.discernment or '?', h.receptivity or '?')
+            end
+            windower.add_to_chat(207, string.format('  %s day %-3s %-26s %s  walks %s watches %s fed %s%s',
+                dates[i]:sub(6), tostring(h.day or '?'), st, h.care_plan and h.care_plan ~= '' and h.care_plan or '',
+                tostring(h.walks or 0), tostring(h.watches or 0),
                 tostring(h.fed_count or 0), (h.conditions and h.conditions ~= '') and ('  ' .. h.conditions) or ''))
         end
         local changes = {}
