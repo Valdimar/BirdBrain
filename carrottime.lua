@@ -4331,15 +4331,29 @@ windower.register_event('incoming text', function(original)
     settings.affection = af
     local d = settings.care_log[today()]
     if d then d.affection = lv end
-    local was = af.prev
-    say('affection ' .. lv .. '/8 (' .. CT_AFF.LEVELS[lv] .. ')' .. (was and lv ~= was and (lv > was and ', up ' or ', DOWN ')
-        .. math.abs(lv - was) .. ' since ' or '') .. (was and lv ~= was and 'last check' or '')
-        .. (lv <= 2 and (CT_AFF.guard() and (' - low and not recovering: set Basic Care (it takes a day or two), '
-                .. (CONDITIONS.sick() and 'Tokopekko Wildgrass (sick: no greens), stories and watches.' or 'greens, stories and watches.'))
-            or (CONDITIONS.sick() and ' - low: stories and watches (sick: Tokopekko Wildgrass, no greens).'
-                or ' - low: greens, stories and watches every day.')) or '.'))
+    -- 0.53 (Valdimar): said once, after the check-up. The game prints the line more
+    -- than once, and the illness line comes after it, so the advice waits ~3 s.
+    local key = today() .. ':' .. lv
+    if CT_AFF.said ~= key then
+        CT_AFF.said = key
+        CT_AFF.pending = {at = os.clock() + 3, lv = lv, was = af.prev}
+    end
     save()
     update_ui()
+end)
+-- 0.53: the affection line, once the check-up is over (see above)
+windower.register_event('prerender', function()
+    local pd = CT_AFF.pending
+    if not pd or os.clock() < pd.at then return end
+    CT_AFF.pending = nil
+    local lv, was = pd.lv, pd.was
+    local sick = CONDITIONS.sick()
+    say('affection ' .. lv .. '/8 (' .. CT_AFF.LEVELS[lv] .. ')' .. (was and lv ~= was and (lv > was and ', up ' or ', DOWN ')
+        .. math.abs(lv - was) .. ' since last check' or '')
+        .. (lv <= 2 and (CT_AFF.guard() and (' - low and not recovering: set Basic Care (it takes a day or two), '
+                .. (sick and 'Tokopekko Wildgrass (sick: no greens), stories and watches.' or 'greens, stories and watches.'))
+            or (sick and ' - low: stories and watches (sick: Tokopekko Wildgrass, no greens).'
+                or ' - low: greens, stories and watches every day.')) or '.'))
 end)
 
 -- A story's reaction: "<name> seems interested in your story." (kept for the panel:
