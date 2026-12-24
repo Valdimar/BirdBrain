@@ -1630,8 +1630,11 @@ local function guide_step()
     -- plan that doesn't cost affection) and affection care, until it's back to 4/8.
     local guard = CT_AFF.guard()
     if guard then
-        return {plan = 'Basic Care', why = 'Affection ' .. guard .. '/8, not recovering',
-            until_ = 'affection is 4/8',
+        -- 1.10: rising says so, and a rising affection lets go at 3/8 (CT_AFF.guard)
+        local af = settings.affection or {}
+        local up = af.prev and af.level and af.level > af.prev
+        return {plan = 'Basic Care', why = 'Affection ' .. guard .. '/8, ' .. (up and 'recovering: keep at it' or 'not recovering'),
+            until_ = up and 'affection is 3/8 (rising) or 4/8' or 'affection is 4/8',
             daily = CONDITIONS.sick() and 'Tokopekko Wildgrass, stories, watches' or 'Greens, then stories and watches',
             daily2 = 'until no energy; scold only if Spoiled',
             next = 'Back to phase ' .. p}
@@ -4845,7 +4848,8 @@ windower.register_event('prerender', function()
     local sick = CONDITIONS.sick()
     say('affection ' .. lv .. '/8 (' .. CT_AFF.LEVELS[lv] .. ')' .. (was and lv ~= was and (lv > was and ', up ' or ', DOWN ')
         .. math.abs(lv - was) .. ' since last check' or '')
-        .. (lv <= 2 and (CT_AFF.guard() and (' - low and not recovering: set Basic Care (it takes a day or two), '
+        .. (lv <= 2 and (CT_AFF.guard() and (((was and lv > was) and ' - low but recovering: stay on Basic Care, '
+                or ' - low and not recovering: set Basic Care (it takes a day or two), ')
                 .. (sick and 'Tokopekko Wildgrass (sick: no greens), stories and watches.' or 'greens, stories and watches.'))
             or (sick and ' - low: stories and watches (sick: Tokopekko Wildgrass, no greens).'
                 or ' - low: greens, stories and watches every day.')) or '.'))
