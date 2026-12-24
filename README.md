@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.8  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.9  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.8.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.9.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -150,13 +150,13 @@ says which stories to tell. Learning needs DSC at D (64+), and whatever is learn
 slot for good, so tell only your picks. A chocobo raised before 0.45 starts with Treasure Finder +
 Auto-Regen picked.
 
-**Walks:** a story comes from meeting the same walk friend 3 times on one kind of walk, and which
-walk gives which story depends on the nation you raise in (Gallop's is regular walks in Bastok and
-Windurst, short walks in San d'Oria). Each friend is tagged with the walk it was met on, and the
-raising view's **Walks** line shows, for each pick whose story you don't hold yet, its walk and
-those friends: `Gallop: regular walks, Ice 2/3`. Bastok's long walks give two stories (Bore and
-Canter), so that walk can list two friends. `//brain friends` lists every friend and its walk;
-friends met before 1.8 have no walk yet: `//brain friend <name> short|regular|long` sets it.
+**Walks:** each story comes from one walk friend: meet it 3 times and it gives you its story
+(Hantileon gives the impatient story, Gallop; Brutus the curious story, Canter; Pulonono the
+youthful story, Bore; Zopago the worrisome story, Burrow). You meet it on one kind of walk, which
+depends on the nation you raise in (Gallop's is regular walks in Bastok and Windurst, short walks
+in San d'Oria). The raising view's **Walks** line shows, for each pick whose story you don't hold
+yet, its walk and that friend: `Canter: long walks, Brutus 1/3`. `//brain friends` lists every
+friend met, with the story it gives.
 
 ## Racing
 
