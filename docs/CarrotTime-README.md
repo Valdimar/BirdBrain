@@ -164,6 +164,7 @@ greens help on those days.
 | `careplan [plan] [days]` | The care plan you set at the trainer (shows its effects) |
 | `careplans [plan]` | What every care plan does (or one) |
 | `stories` / `story <name> [off]` | All stories and how to get them / record one |
+| `newchoco confirm` | Start a new chocobo: stories, walk friends and abilities start over (a new name at the trainer does this by itself; the old data is kept) |
 | `conditions` | Every condition, its effect and cure |
 | `chick` / `chick <clue>` / `chick reset\|done` | Lost chocobo chick quest |
 | `finds` / `friends` | Walk finds / walk friends (3 meetings = a story) |

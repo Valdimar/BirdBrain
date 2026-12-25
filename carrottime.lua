@@ -304,6 +304,8 @@
                                       into the Racing section (New form)
       //brain paddock                   Show the chocobo you're viewing in the
                                       Chocobo Circuit paddocks
+      //brain newchoco confirm          Start a new chocobo by hand (stories, walk
+                                      friends, abilities start over; old ones kept)
       //brain reset choco confirm             Wipe this character's chocobo data
 
     Stats: strength (str), endurance (end), discernment (dsc), receptivity (rcp)
@@ -3179,6 +3181,7 @@ local function update_ui()
 
     -- the setup window (1.5): first load, and for the next chocobo. 1.6 (Valdimar): while
     -- it's up it's the only raising window; the others show once it's done or closed.
+    CT_SETUP.check_bird()
     if CT_SETUP.ui then
         if shown and not CT_SETUP.open and not CT_SETUP.dismissed and CT_SETUP.needed() then
             CT_SETUP.start()
@@ -3487,6 +3490,56 @@ function CT_SETUP.needed()
     end
     -- this one is fully raised: set up the next one
     return current_stage() == 'Retired'
+end
+-- 1.12: a new chocobo. Stories (key items), walk friends, abilities and the bird's own
+-- readings belong to the old one: keep them in settings.past_chocobos, start the new one clean.
+CT_SETUP.PER_BIRD = {'stories', 'friends', 'friend_walk', 'abilities', 'stats', 'stat_changes',
+    'conditions', 'conditions_date', 'lost_chick', 'care_plan', 'energy', 'card', 'card_fingerprint',
+    'hatch_date', 'age_days', 'egg_watches', 'last_watch_date', 'guide_phase', 'food_level', 'food_date'}
+CT_SETUP.PER_BIRD_NIL = {'affection', 'race_form', 'race_reg', 'ability_pick', 'kamp_done'}
+-- settings.bird = the chocobo whose stories / friends / abilities are loaded. A new name
+-- (a new chocobo after retiring, or another one) moves the old data to past_chocobos.
+function CT_SETUP.check_bird()
+    if not settings then return end
+    local name = settings.chocobo_name or ''
+    if name == '' or name == 'My Chocobo' or name == settings.bird then return end
+    if settings.bird and settings.bird ~= '' and settings.bird ~= 'My Chocobo' then
+        CT_SETUP.new_bird(settings.bird, name)
+    end
+    settings.bird = name
+    save()
+end
+function CT_SETUP.new_bird(old_name, new_name)
+    local past = {name = old_name or '?', at = os.time(), date = today()}
+    local any = false
+    for _, k in ipairs(CT_SETUP.PER_BIRD) do
+        past[k] = settings[k]
+        if type(settings[k]) == 'table' and next(settings[k]) then any = true end
+        settings[k] = deep_copy(defaults[k])
+    end
+    for _, k in ipairs(CT_SETUP.PER_BIRD_NIL) do
+        past[k] = settings[k]
+        settings[k] = nil
+    end
+    settings.second_ability = defaults.second_ability
+    settings.past_chocobos = settings.past_chocobos or {}
+    table.insert(settings.past_chocobos, 1, past)
+    while #settings.past_chocobos > 10 do table.remove(settings.past_chocobos) end
+    CT_PICK.dismissed = nil
+    -- the name of a chocobo kept before (a misread name, or switched back): bring its data back
+    for i, b in ipairs(settings.past_chocobos) do
+        if i > 1 and new_name and b.name == new_name then
+            for _, k in ipairs(CT_SETUP.PER_BIRD) do if b[k] ~= nil then settings[k] = b[k] end end
+            for _, k in ipairs(CT_SETUP.PER_BIRD_NIL) do settings[k] = b[k] end
+            table.remove(settings.past_chocobos, i)
+            say(new_name .. "'s stories, walk friends and abilities are back.")
+            return
+        end
+    end
+    if any then
+        say('new chocobo' .. (new_name and (' ' .. new_name) or '') .. ': stories, walk friends and abilities start over'
+            .. (old_name and old_name ~= '__next' and (' (' .. old_name .. "'s are kept in past chocobos)") or '') .. '.')
+    end
 end
 function CT_SETUP.start()
     local su = settings.setup or {}
@@ -5469,6 +5522,7 @@ local function show_help()
         '    race undo | freerun [n] | cleared <race> [off] | racers [name]   (see //brain help)',
         '  export choco   (daily history to data/raising/<Character>_history.csv)',
         '  card | card <n>   (read / link a chocobo card)  |  form (read the CRA Racing Form)  |  paddock',
+        '  newchoco confirm   (a new chocobo: stories, walk friends, abilities start over)',
         '  reset choco confirm   (wipes this character\'s chocobo data)',
     }
     for _, l in ipairs(lines) do
@@ -6150,6 +6204,18 @@ end
 -- //brain setup (1.5): the setup window; //brain kamp on|off|done|undo
 COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
     if command == 'setup' then
+        CT_SETUP.start()
+        return true
+    end
+    -- 1.12: //brain newchoco confirm: start a new chocobo by hand (same name, or an egg not named yet)
+    if command == 'newchoco' or command == 'newchocobo' then
+        if lower(args[1] or '') ~= 'confirm' then
+            err('this starts a new chocobo: stories, walk friends, abilities and readings start over (the old ones are kept). Type //brain newchoco confirm.')
+            return true
+        end
+        CT_SETUP.new_bird(settings.chocobo_name, nil)
+        say('new chocobo started.')
+        save()
         CT_SETUP.start()
         return true
     end

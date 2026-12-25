@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.11  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.12  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.11.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.12.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -82,7 +82,7 @@ Eight words mean something different in each half. On their own they're digging'
 | `//brain export`: zone drop report | `//brain export choco`: daily history CSV |
 | `//brain compact`: smaller digging panel | `//brain compact choco`: smaller raising panel |
 | `//brain debug on\|off`: **one log** of everything (digging, raising, racing) in `data/debug/` | `//brain debug choco [on\|off]`: raising and racing alone |
-| `//brain reset`: this dig session's stats | `//brain reset choco confirm`: wipes the chocobo's data |
+| `//brain reset`: this dig session's stats | `//brain reset choco confirm`: wipes the chocobo's data; `//brain newchoco confirm`: a new chocobo |
 | `//brain help`: digging commands | `//brain help choco`: raising commands |
 
 `//brain reload` saves both halves and reloads.
@@ -105,6 +105,14 @@ one at a time:
 It's saved, so it doesn't come back for this chocobo. It opens again by itself for the next one:
 once this chocobo is fully raised (retired), or when a different chocobo is named. `//brain setup`
 opens it any time, and `[<]` goes back a step.
+
+**A new chocobo starts from scratch.** Stories are key items of the chocobo you're raising, so a
+new one has to relearn every story and meet its walk friends again. When the trainer greets a
+chocobo by a different name, BirdBrain moves the old one's stories, walk friends, abilities,
+stats, card, affection and racing form to a "past chocobos" list (the last 10 are kept) and starts
+the new one clean. Your daily history, racing results and Kamp Kweh setting stay. If the old name
+comes back, for example because a name was misread, its data comes back too. `//brain newchoco confirm`
+starts a new chocobo by hand, for one with the same name or an egg that isn't named yet.
 
 **Kamp Kweh:** with it on, Today's care shows a **Kamp** line ("not yet - Gerahja" or "done
 today") and the suggestion line at the bottom reminds you. It's marked done when you talk to the
