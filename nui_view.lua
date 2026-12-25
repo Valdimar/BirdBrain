@@ -522,6 +522,63 @@ local function text_button_rect(p)
     return bx - 4, st.y - 1, bx + width(label) + 4, st.y + BLOCK.lh - 2
 end
 
+-- A gauge line (1.11, Valdimar: an HP-style bar like Job-HUD's pet HP): a block line
+-- with a run of 10+ '#'/'.' cells is drawn as the game's gauge art, the '#' share
+-- filled and tinted with the '#' colour. Text before it stays where it is, text after
+-- it goes to the window's right edge, and the gauge runs between them. (The text
+-- overlay fallback shows the '#'/'.' bar as it is.)
+local function gauge_line(out, l, x0, x1, y)
+    local cs = chars_of(l)
+    local s, e
+    local k = 1
+    while k <= #cs do
+        if cs[k][1] == '#' or cs[k][1] == '.' then
+            local j = k
+            while j + 1 <= #cs and (cs[j + 1][1] == '#' or cs[j + 1][1] == '.') do j = j + 1 end
+            if j - k + 1 >= 10 then s, e = k, j break end
+            k = j + 1
+        else
+            k = k + 1
+        end
+    end
+    if not s then return false end
+    local function str_of(a, b)
+        local parts, cur = {}, nil
+        for n = a, b do
+            local c = cs[n]
+            local col = c[2] .. ',' .. c[3] .. ',' .. c[4]
+            if col ~= cur then parts[#parts + 1] = '\\cs(' .. col .. ')'; cur = col end
+            parts[#parts + 1] = c[1]
+        end
+        return table.concat(parts)
+    end
+    local filled, fcol = 0, nil
+    for n = s, e do
+        if cs[n][1] == '#' then
+            filled = filled + 1
+            fcol = fcol or hex(cs[n][2], cs[n][3], cs[n][4])
+        end
+    end
+    fcol = fcol or hex(cs[s][2], cs[s][3], cs[s][4])
+    local before = s > 1 and str_of(1, s - 1) or ''
+    local _, bright = place_line(before)
+    if before ~= '' then draw_text(out, x0, y, before) end
+    local ax = x1
+    local a0 = e + 1
+    while a0 <= #cs and cs[a0][1] == ' ' do a0 = a0 + 1 end
+    if a0 <= #cs then
+        local after = str_of(a0, #cs)
+        ax = x1 - NV.measure(after)
+        draw_text(out, ax, y, after)
+        ax = ax - 8
+    end
+    local gx0 = x0 + math.max((s - 1) * P.cw, bright + P.sp * 2)
+    local gh = 7
+    out[#out + 1] = table.concat({'G', i(gx0), i(y + math.floor((BLOCK.lh - gh) / 2)), i(math.max(10, ax - gx0)),
+        tostring(gh), fmt('%.4f', filled / (e - s + 1)), fcol}, '\t')
+    return true
+end
+
 local function draw_group(out, g)
     local gx, gy, gw, gh, lines = geometry(g)
     if not gx then return end
@@ -543,7 +600,7 @@ local function draw_group(out, g)
             if l:gsub('\\cs%(%d+,%d+,%d+%)', ''):gsub('\\cr', ''):match('^%-%-%-+$') then
                 -- a line of dashes is a divider: draw it as a thin rule across the window
                 out[#out + 1] = table.concat({'R', i(gx + BLOCK.left), i(ly + 7), i(gx + gw - BLOCK.right), i(ly + 8), '8C94A560'}, '\t')
-            else
+            elseif not gauge_line(out, l, gx + BLOCK.left, gx + gw - BLOCK.right, ly) then
                 draw_text(out, gx + BLOCK.left, ly, l)
             end
         end

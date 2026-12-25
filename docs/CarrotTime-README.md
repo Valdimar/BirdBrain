@@ -47,7 +47,7 @@ It's always 45 characters wide; long text wraps.
 | Section | Shows |
 | --- | --- |
 | Header | Chocobo name, version, stage, day, days to the next stage |
-| Energy | Energy 0-100 with a bar across the window, 4 energy a cell (`~` = estimated since the last reading); walks and watches left are in `//brain energy` |
+| Energy | A gauge bar like an HP bar (the game's own gauge art in nui, 25 `#` cells in the text overlay) with `68/100` at the right; green when a walk fits, white maybe, orange no (`~` = estimated since the last reading); walks and watches left are in `//brain energy` |
 | Food / Likes / Status | Food level from the check-up, feedings today, liked day type, conditions with their cure |
 | Stats | Each stat as `Poor \| F` with a bar towards its target; `^` / `v` marks a rank change in the last 2 days |
 | Today's care | Chick: walks until out of energy, then watches until out of energy. Older: walks |
