@@ -1634,7 +1634,7 @@ local function guide_step()
     if guard then
         -- 1.10: rising says so, and a rising affection lets go at 3/8 (CT_AFF.guard)
         local af = settings.affection or {}
-        local up = af.prev and af.level and af.level > af.prev
+        local up = CT_AFF.rising(af)
         return {plan = 'Basic Care', why = 'Affection ' .. guard .. '/8, ' .. (up and 'recovering: keep at it' or 'not recovering'),
             until_ = up and 'affection is 3/8 (rising) or 4/8' or 'affection is 4/8',
             daily = CONDITIONS.sick() and 'Tokopekko Wildgrass, stories, watches' or 'Greens, then stories and watches',
@@ -2804,10 +2804,12 @@ local function build_panel()
     local af = settings.affection
     if stage ~= 'Egg' and af and af.level then
         local lv = af.level
-        local trend = (af.prev and lv > af.prev) and (' +' .. (lv - af.prev))
-            or ((af.prev and lv < af.prev) and (' -' .. (af.prev - lv)) or '')
+        local base, same_day = CT_AFF.base(af)
+        local trend = (base and lv > base) and (' +' .. (lv - base))
+            or ((base and lv < base) and (' -' .. (base - lv)) or '')
+        if trend ~= '' and same_day then trend = trend .. ' today (' .. base .. '/8 this morning)' end
         add(col(C.label, pad('Affect', 7)) .. col(lv <= 2 and C.bad or (lv <= 4 and C.warn or C.good), lv .. '/8 '
-            .. CT_AFF.SHORT[lv]) .. col(lv < (af.prev or lv) and C.bad or C.good, trend)
+            .. CT_AFF.SHORT[lv]) .. col(lv < (base or lv) and C.bad or C.good, trend)
             .. (af.date ~= today() and col(C.dim, ' (' .. af.date:sub(6) .. ')') or ''))
     end
     if stage ~= 'Egg' and settings.conditions_date ~= '' then
@@ -4847,10 +4849,21 @@ CT_AFF.SHORT = {"doesn't care", 'endures you', 'slightly enjoys', 'likes being n
 -- plan change takes a day or two to start (Valdimar), so a 2/8 that's already rising on
 -- stories and watches keeps the phase's plan; 1/8, or 2/8 holding or falling, switches.
 -- Off at 4/8, or once it's rising and at 3/8 (going back takes a day or two as well).
+-- 1.13 (Valdimar): what a reading is compared with. A later check-up the same day is
+-- compared with that morning's (care plans can drop it overnight, care brings it back
+-- the same day); the first reading of a day with the day before.
+function CT_AFF.base(af)
+    if af.date == today() and af.first and af.first ~= af.level then return af.first, true end
+    return af.prev, false
+end
+function CT_AFF.rising(af)
+    local b = CT_AFF.base(af)
+    return b and af.level and af.level > b or false
+end
 function CT_AFF.guard()
     local af = settings and settings.affection
     if not af or not af.level then return nil end
-    local lv, prev = af.level, af.prev
+    local lv, prev = af.level, CT_AFF.base(af)
     local rising = prev and lv > prev
     if lv <= 1 or (lv == 2 and prev and not rising) then
         af.guard = true
@@ -4877,7 +4890,10 @@ windower.register_event('incoming text', function(original)
         return
     end
     local af = settings.affection or {}
-    if af.date ~= today() then af.prev = af.level end   -- the level before today
+    if af.date ~= today() then
+        af.prev = af.level      -- the level before today
+        af.first = lv           -- 1.13: today's first reading (the morning check-up)
+    end
     af.level, af.date = lv, today()
     settings.affection = af
     local d = settings.care_log[today()]
@@ -4887,7 +4903,7 @@ windower.register_event('incoming text', function(original)
     local key = today() .. ':' .. lv
     if CT_AFF.said ~= key then
         CT_AFF.said = key
-        CT_AFF.pending = {at = os.clock() + 3, lv = lv, was = af.prev}
+        CT_AFF.pending = {at = os.clock() + 3, lv = lv, was = CT_AFF.base(af)}
     end
     save()
     update_ui()
