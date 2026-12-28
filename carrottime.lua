@@ -2738,7 +2738,14 @@ function CT_TODO.lines()
     else
         detail = next_advice()
     end
-    return table.concat(parts, col(C.dim, ' > ')), detail
+    -- 1.20: the plan's daily care goes with the Care step (until care is done)
+    local extra = {}
+    if nxt == 'Care' then
+        local step = guide_step()
+        if step.daily then extra[#extra + 1] = {'Care: ' .. step.daily .. (step.daily2 and ('; ' .. step.daily2) or ''), C.text} end
+        if step.daily3 then extra[#extra + 1] = {step.daily3, C.dim} end
+    end
+    return table.concat(parts, col(C.dim, ' > ')), detail, extra
 end
 
 -- Pad text with spaces to a width (used for lining up columns).
@@ -3126,15 +3133,7 @@ local function build_panel()
             else
                 add(col(C.label, 'Set   ') .. col(C.dim, 'read at the next check-up'))
             end
-            if step.daily then
-                add_wrapped('Daily', step.daily, C.text, 6)
-            end
-            if step.daily2 then
-                add_wrapped('', step.daily2, C.text, 6)
-            end
-            if step.daily3 then
-                add_wrapped('', step.daily3, C.dim, 6)
-            end
+            -- 1.20 (Valdimar): the Daily lines moved to the bottom, under the Care step
             if step.next then
                 add(col(C.label, 'Next  ') .. col(C.dim, step.next))
             end
@@ -3310,9 +3309,10 @@ local function build_panel()
     -- Next step
     add(rule())
     -- 1.15: the day's steps, then what to do for the next one
-    local steps, detail = CT_TODO.lines()
+    local steps, detail, extra = CT_TODO.lines()
     if steps then add(col(C.label, 'Today  ') .. steps) end
     add_wrapped('> ', detail, C.text, 2)     -- wraps instead of being cut off
+    for _, e in ipairs(extra or {}) do add_wrapped('', e[1], e[2], 2) end
 
     -- Folded sections: keep the header, drop its lines up to the next header or
     -- the closing rule (blank lines between sections stay). CT_FOLD.lines: the
