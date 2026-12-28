@@ -2685,6 +2685,8 @@ local C = {
     gap    = {170, 120,  55},   -- rank still to gain
     accent = {125, 190, 255},
     bad    = {240, 105,  95},   -- danger (low affection)
+    good_dim = { 80, 135,  85},   -- 1.19: held, but not one of your picks
+    bad_dim  = {150,  80,  75},   -- 1.19: not held, not one of your picks
 }
 
 -- Wrap text in a colour code (Windower texts: \cs(r,g,b) ... \cr).
@@ -3159,9 +3161,12 @@ local function build_panel()
             end
             -- 1.18 (Valdimar): one story a line, story -> the ability it teaches, picks first
             -- (bright, "pick"), the rest dim. Columns after 2+ spaces line up on nui's grid.
+            -- 1.19 (Valdimar): every story, held or not: the story green when you hold its key
+            -- item, red when you don't (bright for your picks, muted for the others), then the
+            -- ability, then learned / have / need for picks and skip for the rest.
             local owned = {}
             for _, st in ipairs(STORIES) do
-                if has_story(st) then owned[#owned + 1] = st end
+                owned[#owned + 1] = st
             end
             table.sort(owned, function(a, b)
                 local pa, pb = not SKIP_ABILITY[a.ability], not SKIP_ABILITY[b.ability]
@@ -3183,10 +3188,15 @@ local function build_panel()
                 local word = st.name:match('[Ss]tory of an? (%S+)') or st.name
                 local picked = not SKIP_ABILITY[st.ability]
                 local learned = settings.abilities[st.ability]
+                local held = has_story(st)
+                local wc = held and (picked and C.good or C.good_dim) or (picked and C.bad or C.bad_dim)
+                local status = (learned and col(C.accent, 'learned'))
+                    or (picked and (held and col(C.good, 'have') or col(C.bad, 'need')))
+                    or col(C.dim, 'skip')
                 add(col(C.label, pad(i == 1 and 'Stories' or '', 10))
-                    .. col(picked and C.text or C.dim, pad(word, 11))
+                    .. col(wc, pad(word, 11))
                     .. col(picked and C.text or C.dim, pad(st.ability, 17))
-                    .. ((learned and col(C.good, 'learned')) or (picked and col(C.good, 'pick')) or col(C.dim, 'skip')))
+                    .. status)
             end
             -- 1.7 (Valdimar): no Friends line; walk friends are still counted (//brain friends)
 
