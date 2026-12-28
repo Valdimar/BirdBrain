@@ -57,7 +57,7 @@ It's always 45 characters wide; long text wraps.
 | Abilities / Stories | Learned abilities, stories you hold (abilities you didn't pick marked "not picked"); walk friends are in `//brain friends` |
 | Lost chick | Clues so far and who the owner can still be, with map positions |
 | Racing | Exact stat values from your chocobo card, riding speed and time, race record |
-| `>` line | The next thing to do: a cure, walks, watches, carrots, the plan |
+| Today / `>` line | The day's steps at the trainer in order, **Report > Condition > Food > Care**: done ones green, the next one orange. The `>` line under it says what to do for that step: hear the status report, ask about its condition (the check-up), what to feed (the Feed line), then the care (a cure, a story, walks, watches, the plan) |
 
 Days follow the game's reset: Japanese midnight (10 AM Eastern standard time).
 

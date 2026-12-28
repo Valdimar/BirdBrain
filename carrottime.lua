@@ -2696,6 +2696,49 @@ local function col(c, s)
     return string.format('\\cs(%d,%d,%d)%s\\cr', c[1], c[2], c[3], s)
 end
 
+-- 1.15 (Valdimar): the day's steps at the trainer, in order: the status report, asking
+-- about its condition (the check-up), food, then care. The bottom line shows them all
+-- (done ones green, the next one orange) and what to do for the next one.
+CT_TODO = {STEPS = {'Report', 'Condition', 'Food', 'Care'}}
+function CT_TODO.report_seen()
+    if settings and settings.report_date ~= today() then settings.report_date = today(); save() end
+end
+-- Each step done today? Returns a table of booleans, by step name.
+function CT_TODO.state()
+    local st = {}
+    st.Report = settings.report_date == today()
+    st.Condition = settings.conditions_date == today() or settings.food_date == today()
+        or ((settings.affection or {}).date == today())
+    local list = CT_FEED.plan()
+    local left = CT_FEED.left()
+    st.Food = st.Condition and (left == 0 or (list ~= nil and #list == 0)) or false
+    st.Care = care_done_today()
+    return st
+end
+-- The steps line and what to do next.
+function CT_TODO.lines()
+    local stage = current_stage()
+    if stage == 'Egg' or stage == 'Retired' then return nil, next_advice() end
+    local st, parts, nxt = CT_TODO.state(), {}, nil
+    for _, name in ipairs(CT_TODO.STEPS) do
+        local colour = st[name] and C.good or (not nxt and C.warn) or C.dim
+        if not st[name] and not nxt then nxt = name end
+        parts[#parts + 1] = col(colour, name)
+    end
+    local detail
+    if nxt == 'Report' then
+        detail = 'Talk to the trainer: hear today\'s status report'
+    elseif nxt == 'Condition' then
+        detail = 'Ask about its condition (the check-up)'
+    elseif nxt == 'Food' then
+        local t = CT_FEED.text()
+        detail = 'Feed ' .. (t or 'it')
+    else
+        detail = next_advice()
+    end
+    return table.concat(parts, col(C.dim, ' > ')), detail
+end
+
 -- Pad text with spaces to a width (used for lining up columns).
 local function pad(s, n)
     s = tostring(s)
@@ -3245,7 +3288,10 @@ local function build_panel()
 
     -- Next step
     add(rule())
-    add_wrapped('> ', next_advice(), C.text, 2)     -- wraps instead of being cut off
+    -- 1.15: the day's steps, then what to do for the next one
+    local steps, detail = CT_TODO.lines()
+    if steps then add(col(C.label, 'Today  ') .. steps) end
+    add_wrapped('> ', detail, C.text, 2)     -- wraps instead of being cut off
 
     -- Folded sections: keep the header, drop its lines up to the next header or
     -- the closing rule (blank lines between sections stay). CT_FOLD.lines: the
@@ -5589,6 +5635,7 @@ windower.register_event('incoming text', function(original, modified, mode)
     if settings then
         local day = tonumber(low:match('chocobo status report:%s*day%s*#?%s*(%d+)'))
         if day then
+            CT_TODO.report_seen()
             local hatch = os.date('%Y-%m-%d', date_to_time(today()) - day * 86400)
             if hatch ~= settings.hatch_date then
                 settings.hatch_date = hatch
