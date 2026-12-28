@@ -3204,67 +3204,76 @@ local function build_panel()
                 add('')
                 add(section('Racing', card and col(C.dim, 'card read ' .. CARD.md(card))
                     or col(C.dim, 'no card read')))
-                if card then
-                    local v = card.values
-                    add(col(C.label, 'STR ') .. col(C.text, pad(v.strength, 5))
-                        .. col(C.label, 'END ') .. col(C.text, pad(v.endurance, 5))
-                        .. col(C.label, 'DSC ') .. col(C.text, pad(v.discernment, 5))
-                        .. col(C.label, 'RCP ') .. col(C.text, v.receptivity))
-                    local r = ride_stats(card)
-                    add(col(C.label, pad('Ride', 7)) .. col(C.text,
-                        string.format('%.1f%% speed, %d min', r.speed, r.time)))
-                    add(col(C.label, pad('', 7)) .. col(C.dim,
-                        string.format('silks: %.1f%%, %d min', r.speed_silks, r.time_silks)))
-                    add_wrapped('Nature', card.temperament, C.text, 7)
-                end
-                -- Racing entry (0.42, Valdimar's design): what the Circuit races with
-                -- (Registered: the traded CRA racing form's ranks, read from the race clerk's
-                -- Chocobo Confirmation) next to what a form would carry now (New form: an
-                -- untraded form's ranks, else today's check-up ranks), each rank green where
-                -- it's better than the registered one and red where it's worse, and a verdict.
+                -- 1.17 (Valdimar): the registered chocobo on top with its stats, the latest form
+                -- under it, both laid out the same: a title line, the STR/END/DSC/RCP heads and a
+                -- row of `value rank` cells, values right-aligned so the rank letters line up.
+                -- The latest form's ranks are green where better than the registration, red where
+                -- worse, then the verdict (CARD.verdict). No untraded form: today's stats instead.
                 local reg = settings.race_reg
                 local form = settings.race_form
-                local SHORT = {strength = 'STR', endurance = 'END', discernment = 'DSC', receptivity = 'RCP'}
+                -- nui_view puts a run that follows 2+ spaces on the digit grid, so each value
+                -- (right-aligned in 3 digits) and each rank letter is its own run: the letters
+                -- line up whether or not a row has values.
+                local IND = 2
                 local function cells(ranks, against, values)
                     local out = ''
                     for i, st in ipairs(STAT_NAMES) do
                         local v = rank_value(ranks[st])
                         local a = against and rank_value(against[st])
                         local c = (not a or a == 0 or v == 0 or v == a) and C.text or (v > a and C.good or C.bad)
-                        local num = values and values[st] and (values[st] .. ' ') or ''
-                        local cell = num .. (v > 0 and RANKS[v] or '?')
-                        out = out .. col(c, i < 4 and pad(cell, 8) or cell)
+                        local num = values and tonumber(values[st]) and tostring(values[st]) or ''
+                        local cell = string.rep(' ', 3 - #num) .. num .. '  ' .. (v > 0 and RANKS[v] or '?')
+                        out = out .. col(c, i < 4 and pad(cell, 10) or cell)
                     end
                     return out
                 end
-                add(col(C.label, pad('', 11)) .. col(C.dim, pad('STR', 8) .. pad('END', 8) .. pad('DSC', 8) .. 'RCP'))
-                if reg and reg.date then
-                    add(col(C.label, pad('Registered', 11)) .. cells(reg.ranks or {}, nil, reg.values))
-                else
-                    add(col(C.label, pad('Registered', 11)) .. col(C.dim, 'not yet'))
+                local function heads()
+                    add(pad('', IND) .. col(C.dim, pad('STR', 10) .. pad('END', 10) .. pad('DSC', 10) .. 'RCP'))
                 end
-                local new_ranks, new_values, new_when
+                local function title(label, note)
+                    add(col(C.label, pad(label, 13)) .. col(C.dim, note or ''))
+                end
+                -- Registered
+                if reg and reg.date then
+                    title('Registered', (settings.chocobo_name or '') .. ', ' .. CARD.md(reg))
+                    heads()
+                    add(pad('', IND) .. cells(reg.ranks or {}, nil, reg.values))
+                else
+                    title('Registered', 'not yet: trade a CRA Racing Form to the race clerk')
+                end
+                -- Latest form (or today's stats)
+                local new_ranks, new_values, new_title, new_note
                 if form and form.date and (not reg or (reg.date or '') <= form.date) and form.ranks then
-                    new_ranks, new_values, new_when = form.ranks, form.values,
-                        (form.read and 'form read ' .. CARD.md(form, 'read_at', 'read') or 'form made ' .. CARD.md(form)) .. ', not traded'
+                    new_ranks, new_values = form.ranks, form.values
+                    new_title = 'Latest form'
+                    new_note = (form.read and CARD.md(form, 'read_at', 'read') or CARD.md(form)) .. ', not traded'
                 else
                     new_ranks = settings.stats
                     new_values = (card and card.date == today()) and card.values or nil
+                    new_title = 'Now'
+                    new_note = new_values and 'today\'s card (no untraded form)' or 'today\'s check-up (no untraded form)'
                 end
-                add(col(C.label, pad('New form', 11)) .. cells(new_ranks, reg and reg.ranks, new_values))
+                add('')
+                title(new_title, new_note)
+                heads()
+                add(pad('', IND) .. cells(new_ranks, reg and reg.ranks, new_values))
                 if reg and reg.ranks then
                     local kind, vtext = CARD.verdict(new_ranks, reg.ranks)
                     if kind == 'same' then
-                        add(col(C.label, pad('', 11)) .. col(C.dim, vtext))
+                        add(pad('', IND) .. col(C.dim, vtext))
                     else
-                        add_wrapped('', vtext, (kind == 'better' and C.good) or (kind == 'worse' and C.warn) or C.text, 11)
+                        add_wrapped('', vtext, (kind == 'better' and C.good) or (kind == 'worse' and C.warn) or C.text, IND)
                     end
                 end
-                if new_when then
-                    add(col(C.label, pad('', 11)) .. col(C.dim, new_when))
-                elseif reg and reg.date then
-                    add(col(C.label, pad('', 11)) .. col(C.dim, 'registered ' .. CARD.md(reg)
-                        .. (new_values and '; numbers from today\'s card' or '')))
+                -- Riding and nature come from the latest card
+                if card then
+                    add('')
+                    local r = ride_stats(card)
+                    add(col(C.label, pad('Ride', 7)) .. col(C.text,
+                        string.format('%.1f%% speed, %d min', r.speed, r.time)))
+                    add(col(C.label, pad('', 7)) .. col(C.dim,
+                        string.format('silks: %.1f%%, %d min', r.speed_silks, r.time_silks)))
+                    add_wrapped('Nature', card.temperament, C.text, 7)
                 end
                 local wins, losses = race_totals()
                 if #settings.race_history == 0 then
