@@ -49,6 +49,7 @@ It's always 45 characters wide; long text wraps.
 | Header | Chocobo name, version, stage, day, days to the next stage |
 | Energy | A gauge bar like an HP bar (the game's own gauge art in nui, 25 `#` cells in the text overlay) with `68/100` at the right; green when a walk fits, white maybe, orange no (`~` = estimated since the last reading); walks and watches left are in `//brain energy` |
 | Food / Likes / Status | Food level from the check-up, feedings today, liked day type, conditions with their cure |
+| Feed | What to feed today, worked out from the check-up's hunger (a starving chocobo takes about 3 carrots), minus what you fed since: a medicine a condition needs, one greens for affection (Azouph when the plan still wants DSC/RCP, Sharug for STR/END; never two greens a day, none while sick), then Zegham or Vomp Carrots for the stats the plan still needs. San d'Orian isn't suggested (sources disagree). Foods you don't carry say "(none carried)"; once it's full it says nothing more today |
 | Affect | Affection from the check-up (1-8) and its change: since the day before, or `+1 today (1/8 this morning)` when a later check-up the same day differs from the morning's. A rise today counts as recovering for the Basic Care guard |
 | Stats | Each stat as `Poor \| F` with a bar towards its target; `^` / `v` marks a rank change in the last 2 days |
 | Today's care | Chick: walks until out of energy, then watches until out of energy. Older: walks |
@@ -156,7 +157,7 @@ greens help on those days.
 | `npc [add\|remove <name>]` | NPCs that open the panel |
 | `status` / `care` / `energy` | Summary / today's care and time to the reset / energy, walks and watches left |
 | `watch` / `watches <n>` / `scold` / `walk [n]` / `compete [n]` / `undo watch\|scold\|walk\|compete [n]` | Care by hand |
-| `feed` / `feed <food> [n]` / `unfeed <food> [n]` | Feedings (`feed vomp 3`) |
+| `feed` / `feed <food> [n]` / `unfeed <food> [n]` | Feedings (`feed vomp 3`); plain `feed` also lists what to feed next and why |
 | `food` / `food <name>` / `food inv` | What a food does for the chocobo (`food zegham`): stats, affection, energy, what it cures, notes and where it fits the raising guide. `food` lists every food; `food inv` lists the chocobo food you're carrying |
 | `stat <stat> <rank>` / `target <stat> <rank>` | Stats by hand (`stat str average`) |
 | `age <days>` / `hatch <YYYY-MM-DD>` / `name <name>` | Day and name by hand |

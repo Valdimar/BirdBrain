@@ -2398,6 +2398,142 @@ end
 -- The '>' line at the bottom of the panel: the single most useful thing to do next.
 -- Order: egg watch -> a cure -> lost chick owner -> walks -> watches -> handkerchief
 -- event -> carrots (unless full) -> the guide's care plan.
+-- 1.14 (Valdimar): what to feed today. Global CT_FEED (carrottime.lua is at the 200-local
+-- limit). Hunger is counted in "carrots": a starving chocobo takes about 3 to fill
+-- (FOOD_INFO `hunger`); the check-up's phrase gives how many it can take, minus what was
+-- fed after that check-up. Order: a medicine it needs, then one greens for affection
+-- (never two in a day, none while sick), then carrots for the stats the plan still needs
+-- (Zegham for DSC/RCP, Vomp for STR/END; San d'Orian is left out, sources disagree).
+-- Foods you carry come first; a food you don't carry says so.
+CT_FEED = {
+    FILL = {['Gysahl Greens'] = 1, ['Sharug Greens'] = 0.75, ['Azouph Greens'] = 1.5,
+        ['Vomp Carrot'] = 1, ['Zegham Carrot'] = 1, ["San d'Orian Carrot"] = 1,
+        ['Chocolixir'] = 1.5, ['Gregarious Worm'] = 3},
+    GREENS = {'Sharug Greens', 'Azouph Greens', 'Gysahl Greens'},
+}
+-- How many carrots' worth it can take, from the check-up phrase (nil = phrase not known).
+function CT_FEED.room(phrase)
+    local f = tostring(phrase or ''):lower()
+    if f == '' then return nil end
+    if f:find('completely full', 1, true) or f:find('stuffed', 1, true) then return 0 end
+    if f:find('starv', 1, true) or f:find('famish', 1, true) or f:find('empty', 1, true)
+        or f:find('very hungry', 1, true) then return 3 end
+    if f:find('neither', 1, true) then return 1 end
+    if f:find('slightly hungry', 1, true) or f:find('little hungry', 1, true) or f:find('bit hungry', 1, true) then return 1.5 end
+    if f:find('hungry', 1, true) then return 2 end
+    if f:find('full', 1, true) or f:find('satisf', 1, true) then return 0.5 end
+    return nil
+end
+-- Carrots' worth fed today.
+function CT_FEED.units()
+    local n = 0
+    for food, c in pairs(fed_today()) do
+        n = n + (tonumber(c) or 0) * (CT_FEED.FILL[food] or (FOOD_INFO[food] and FOOD_INFO[food].kind == 'Medicine' and 0) or 1)
+    end
+    return n
+end
+-- The check-up's food line was read: remember how much had been fed by then.
+function CT_FEED.level_read()
+    if settings then settings.food_seen = {date = today(), units = CT_FEED.units()} end
+end
+-- Room left now (nil = no check-up today).
+function CT_FEED.left()
+    if settings.food_date ~= today() then return nil end
+    local room = CT_FEED.room(settings.food_level)
+    if not room then return nil end
+    local seen = settings.food_seen
+    local before = (seen and seen.date == today()) and seen.units or 0
+    return math.max(0, room - math.max(0, CT_FEED.units() - before))
+end
+-- Foods in the inventory, by name (cached 5 s).
+function CT_FEED.bag()
+    local now = os.clock()
+    if CT_FEED.bag_at and now - CT_FEED.bag_at < 5 then return CT_FEED.bag_cache end
+    local counts = {}
+    local items = windower.ffxi.get_items and windower.ffxi.get_items(0)
+    local res_ok, res = pcall(require, 'resources')
+    for _, it in ipairs(type(items) == 'table' and items or {}) do
+        if type(it) == 'table' and it.id and it.id > 0 then
+            local log_name = res_ok and res and res.items and res.items[it.id] and res.items[it.id].enl
+            local f = FOOD_BY_LOWER.find_in(item_name(it.id)) or FOOD_BY_LOWER.find_in(log_name)
+            if f then counts[f] = (counts[f] or 0) + (tonumber(it.count) or 1) end
+        end
+    end
+    CT_FEED.bag_at, CT_FEED.bag_cache = now, counts
+    return counts
+end
+-- Which stats the plan still wants: 'mental' (DSC/RCP below target), 'physical', or nil.
+function CT_FEED.want()
+    local t = settings.racing_targets or {}
+    local function short(stat) return rank_value(settings.stats[stat] or 'F') < rank_value(t[stat] or 'F') end
+    if short('Discernment') or short('Receptivity') then return 'mental' end
+    if short('Strength') or short('Endurance') then return 'physical' end
+    return nil
+end
+-- The plan: list of {food, n, why}, plus a note.
+function CT_FEED.plan()
+    local stage = current_stage()
+    if stage == 'Egg' or stage == 'Retired' then return nil end
+    local out, bag = {}, CT_FEED.bag()
+    local left = CT_FEED.left()
+    local sick = CONDITIONS.sick()
+    -- a medicine (or salad) a condition today asks for, not given yet
+    if settings.conditions_date == today() then
+        for _, c in ipairs(bad_conditions()) do
+            local food = c.cure and c.cure:match('^Feed (.-) or ') or (c.cure and c.cure:match('^Feed (.+)$'))
+            if food and FOOD_INFO[food] and not CONDITIONS.cure_given(c) then
+                out[#out + 1] = {food, 1, 'cures ' .. c.name}
+                left = left and math.max(0, left - (CT_FEED.FILL[food] or 0))
+            end
+        end
+    end
+    if left == 0 then
+        if #out > 0 then
+            return out, 'it\'s completely full: give the medicine first thing tomorrow (a full chocobo wastes it)', true
+        end
+        return {}, 'nothing more today: it\'s full (more food gives it a stomachache)'
+    end
+    local want = CT_FEED.want()
+    -- one greens for affection
+    local greens_fed = 0
+    for _, g in ipairs(CT_FEED.GREENS) do greens_fed = greens_fed + fed_count(g) end
+    local af = (settings.affection or {}).level
+    if not sick and greens_fed == 0 and (not af or af <= 6) then
+        local pick = want == 'mental' and 'Azouph Greens' or 'Sharug Greens'
+        if not bag[pick] then
+            for _, g in ipairs({want == 'mental' and 'Sharug Greens' or 'Azouph Greens', 'Gysahl Greens'}) do
+                if bag[g] then pick = g break end
+            end
+        end
+        out[#out + 1] = {pick, 1, 'affection' .. (af and (' ' .. af .. '/8') or '')}
+        left = left and math.max(0, left - (CT_FEED.FILL[pick] or 1))
+    end
+    -- carrots for the rest
+    local carrot = want == 'physical' and 'Vomp Carrot' or 'Zegham Carrot'
+    if not want and not bag[carrot] and bag['Vomp Carrot'] then carrot = 'Vomp Carrot' end
+    local n = left and math.floor(left + 0.25) or nil
+    if n == nil or n > 0 then
+        out[#out + 1] = {carrot, n, want == 'mental' and 'DSC/RCP' or (want == 'physical' and 'STR/END') or 'filler'}
+    end
+    local note = sick and 'sick: no greens today (two greens can make it sick)'
+        or (greens_fed > 0 and 'greens done today: no second one')
+        or (left == nil and 'check up on it first to see how hungry it is') or nil
+    return out, note
+end
+-- "1 Azouph Greens, 2 Zegham Carrots"; foods not carried marked "(none carried)".
+function CT_FEED.text(plain)
+    local list, note = CT_FEED.plan()
+    if not list then return nil end
+    local bag, parts = CT_FEED.bag(), {}
+    for _, e in ipairs(list) do
+        local n = e[2]
+        parts[#parts + 1] = (n and (n .. ' ') or '') .. e[1] .. ((n or 2) ~= 1 and not e[1]:find('Greens') and 's' or '')
+            .. (bag[e[1]] and '' or ' (none carried)')
+    end
+    if #parts == 0 then return note or 'nothing more today', nil end
+    return table.concat(parts, ', '), note
+end
+
 local function next_advice()
     local stage = current_stage()
     if stage == 'Egg' then
@@ -2427,7 +2563,7 @@ local function next_advice()
     local af_lv = (settings.affection or {}).level
     if af_lv and af_lv <= 4 and not full_today() and not CONDITIONS.sick()
         and fed_count('Sharug Greens') + fed_count('Azouph Greens') + fed_count('Gysahl Greens') == 0 then
-        return 'Affection ' .. af_lv .. '/8: feed ' .. (guide_phase() == 1 and 'Sharug' or 'Azouph') .. ' Greens'
+        return 'Affection ' .. af_lv .. '/8: feed ' .. (CT_FEED.want() == 'mental' and 'Azouph' or 'Sharug') .. ' Greens'
     end
     local age = current_age()
     if stage == 'Chick' then
@@ -2795,6 +2931,12 @@ local function build_panel()
             end
         else
             add(col(C.label, pad('Food', 7)) .. col(fed_col, fed_txt))
+        end
+        -- 1.14: what to feed today
+        local ftxt, fnote = CT_FEED.text()
+        if ftxt then
+            add_wrapped('Feed', ftxt, (ftxt:find('nothing more', 1, true) and C.dim) or C.text, 7)
+            if fnote and fnote ~= ftxt then add_wrapped('', fnote, C.dim, 7) end
         end
         if settings.likes ~= '' then
             add_wrapped('Likes', settings.likes, C.text, 7)
@@ -5268,6 +5410,7 @@ windower.register_event('incoming text', function(original, modified, mode)
         local food = clean:match('[Hh]mm+%.*%s*[Yy]our chocobo seems to be (.-)[%s%.!]*$')
         if food and food ~= '' then
             checkup_line = true
+            CT_FEED.level_read()
             if food ~= settings.food_level or settings.food_date ~= today() then
                 settings.food_level = food
                 settings.food_date = today()
@@ -6040,6 +6183,15 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
         if #args == 0 then
             local n = fed_count()
             say('fed today: ' .. (n > 0 and (fed_text() .. ' (' .. n .. ' in all)') or 'nothing yet') .. '.')
+            -- 1.14: and what to feed next
+            local list, note = CT_FEED.plan()
+            if list then
+                for _, e in ipairs(list) do
+                    windower.add_to_chat(207, '  feed ' .. (e[2] and (e[2] .. 'x ') or '') .. e[1] .. '  (' .. e[3] .. ')'
+                        .. (CT_FEED.bag()[e[1]] and '' or ' - none carried'))
+                end
+                if note then windower.add_to_chat(207, '  ' .. note) end
+            end
             return true
         end
         local n = tonumber(args[#args])
