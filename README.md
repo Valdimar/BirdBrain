@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.15  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.16  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.15.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.16.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -192,8 +192,11 @@ BirdBrain reads it from your inventory a moment after "Obtained: CRA racing form
 form detected** with a short card (name | gender, STR/END/DSC/RCP value, rank and points into the
 rank out of 32, abilities, personality) and fills New form with those values. A new chococard
 ("Obtained: Chococard") gets the same: **New Chococard detected** and its card, and updates the
-stats when it's this chocobo's. `//brain form` reads it again at any time (and says which ranks beat the
-registration); `//brain card` reads it too. Before the form is read, New form shows the ranks from
+stats when it's this chocobo's. `//brain form` reads it again at any time; `//brain card` reads it too.
+After a form is read, chat gives the same verdict as the Racing section: **Better** (only ranks up:
+trade it to the race clerk), **Worse** (only ranks down: keep the registered form), or, when some go
+up and others down, **your call**. On a racer plan a form that would lower STR or END says to keep the
+registered form, since top speed and stamina matter most in a race. Before the form is read, New form shows the ranks from
 your latest check-up. The reading follows Ivaar's chococard addon.
 
 **Results are kept per chocobo** (by name, in `data/raising/racing_<Character>.lua`), so a chocobo

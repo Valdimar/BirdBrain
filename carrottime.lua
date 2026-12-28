@@ -3253,20 +3253,11 @@ local function build_panel()
                 end
                 add(col(C.label, pad('New form', 11)) .. cells(new_ranks, reg and reg.ranks, new_values))
                 if reg and reg.ranks then
-                    local up, down = {}, {}
-                    for _, st in ipairs(STAT_NAMES) do
-                        local v, a = rank_value(new_ranks[st]), rank_value(reg.ranks[st])
-                        if v > 0 and a > 0 and v > a then up[#up + 1] = SHORT[st] .. ' ' .. RANKS[v] end
-                        if v > 0 and a > 0 and v < a then down[#down + 1] = SHORT[st] .. ' ' .. RANKS[v] end
-                    end
-                    if #up > 0 and #down == 0 then
-                        add_wrapped('', 'Better (' .. table.concat(up, ', ') .. '): make a form and re-register', C.good, 11)
-                    elseif #down > 0 and #up == 0 then
-                        add_wrapped('', 'Worse (' .. table.concat(down, ', ') .. '): keep the registered form', C.warn, 11)
-                    elseif #up > 0 then
-                        add_wrapped('', 'Up ' .. table.concat(up, ', ') .. ', down ' .. table.concat(down, ', ') .. ': your call', C.text, 11)
+                    local kind, vtext = CARD.verdict(new_ranks, reg.ranks)
+                    if kind == 'same' then
+                        add(col(C.label, pad('', 11)) .. col(C.dim, vtext))
                     else
-                        add(col(C.label, pad('', 11)) .. col(C.dim, 'same as registered'))
+                        add_wrapped('', vtext, (kind == 'better' and C.good) or (kind == 'worse' and C.warn) or C.text, 11)
                     end
                 end
                 if new_when then
@@ -3591,6 +3582,36 @@ end
 -- chocobo (different fingerprint) is left alone. Returns the form read, or nil.
 -- 0.56 (Valdimar): card / form / registration dates show the player's own date (MM-DD);
 -- records from before 0.56 have only the game day (Japan's) and show that
+-- 1.16 (Valdimar): one verdict for a new form against the registration, used by the
+-- racing window and the chat line after a form is read. Ups and downs by rank; when both,
+-- a racer plan keeps the registration if STR or END would drop (top speed and stamina
+-- matter most in a race), otherwise it's the player's call.
+-- Returns kind ('better' | 'worse' | 'mixed' | 'same'), text, up list, down list.
+function CARD.verdict(new_ranks, reg_ranks)
+    local SHORT = {strength = 'STR', endurance = 'END', discernment = 'DSC', receptivity = 'RCP'}
+    local up, down, phys_down = {}, {}, false
+    for _, st in ipairs(STAT_NAMES) do
+        local v, a = rank_value(new_ranks[st]), rank_value(reg_ranks[st])
+        if v > 0 and a > 0 and v > a then up[#up + 1] = SHORT[st] .. ' ' .. RANKS[v] end
+        if v > 0 and a > 0 and v < a then
+            down[#down + 1] = SHORT[st] .. ' ' .. RANKS[v]
+            if st == 'strength' or st == 'endurance' then phys_down = true end
+        end
+    end
+    local racer = settings.guide_plan == 'racer' or settings.guide_plan == 'racer2'
+    if #up > 0 and #down == 0 then
+        return 'better', 'Better (' .. table.concat(up, ', ') .. '): make a form and re-register', up, down
+    elseif #down > 0 and #up == 0 then
+        return 'worse', 'Worse (' .. table.concat(down, ', ') .. '): keep the registered form', up, down
+    elseif #up > 0 then
+        local t = 'Up ' .. table.concat(up, ', ') .. ', down ' .. table.concat(down, ', ')
+        if racer and phys_down then
+            return 'worse', t .. ': keep the registered form (STR/END matter most in a race)', up, down
+        end
+        return 'mixed', t .. ': your call', up, down
+    end
+    return 'same', 'same as registered', up, down
+end
 function CARD.md(rec, at_key, date_key)
     if not rec then return '' end
     local at = rec[at_key or 'at']
@@ -3629,12 +3650,10 @@ function CARD.form_import(quiet, title)
         print_card('[BirdBrain] ' .. (title or 'CRA Racing Form'), c)
         local reg = settings.race_reg
         if reg and reg.ranks then
-            local up = {}
-            for _, st in ipairs(STAT_NAMES) do
-                if rank_value(ranks[st]) > rank_value(reg.ranks[st]) then up[#up + 1] = STAT_LABELS[st] end
-            end
-            say(#up > 0 and ('better than registered: ' .. table.concat(up, ', ') .. ' - trade it to the race clerk.')
-                or 'no rank better than the registration.')
+            local kind, vtext = CARD.verdict(ranks, reg.ranks)
+            say(kind == 'better' and (vtext:gsub(': make a form and re%-register', '') .. ' than registered: trade it to the race clerk.')
+                or (kind == 'same' and 'no rank better than the registration.')
+                or ('vs registered: ' .. vtext .. '.'))
         end
     end
     return c
