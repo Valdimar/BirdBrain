@@ -3157,12 +3157,17 @@ local function build_panel()
                 end
                 add(col(C.label, pad(first and 'Abilities' or '', 10)) .. col(C.text, row))
             end
+            -- 1.18 (Valdimar): one story a line, story -> the ability it teaches, picks first
+            -- (bright, "pick"), the rest dim. Columns after 2+ spaces line up on nui's grid.
             local owned = {}
             for _, st in ipairs(STORIES) do
-                if has_story(st) then
-                    owned[#owned + 1] = st.ability .. (SKIP_ABILITY[st.ability] and ' (not picked)' or '')
-                end
+                if has_story(st) then owned[#owned + 1] = st end
             end
+            table.sort(owned, function(a, b)
+                local pa, pb = not SKIP_ABILITY[a.ability], not SKIP_ABILITY[b.ability]
+                if pa ~= pb then return pa end
+                return (a.name:match('[Ss]tory of an? (%S+)') or a.name) < (b.name:match('[Ss]tory of an? (%S+)') or b.name)
+            end)
             -- 1.8: stories for your picks still to get: their walk and friends
             local need = {}
             for _, ability in ipairs(CT_PICK.get()) do
@@ -3174,8 +3179,14 @@ local function build_panel()
             for i, l in ipairs(need) do
                 add_wrapped(i == 1 and 'Walks' or '', l, C.text, 10)
             end
-            if #owned > 0 then
-                add_wrapped('Stories', table.concat(owned, ', '), C.text, 10)
+            for i, st in ipairs(owned) do
+                local word = st.name:match('[Ss]tory of an? (%S+)') or st.name
+                local picked = not SKIP_ABILITY[st.ability]
+                local learned = settings.abilities[st.ability]
+                add(col(C.label, pad(i == 1 and 'Stories' or '', 10))
+                    .. col(picked and C.text or C.dim, pad(word, 11))
+                    .. col(picked and C.text or C.dim, pad(st.ability, 17))
+                    .. ((learned and col(C.good, 'learned')) or (picked and col(C.good, 'pick')) or col(C.dim, 'skip')))
             end
             -- 1.7 (Valdimar): no Friends line; walk friends are still counted (//brain friends)
 
@@ -3239,7 +3250,7 @@ local function build_panel()
                     heads()
                     add(pad('', IND) .. cells(reg.ranks or {}, nil, reg.values))
                 else
-                    title('Registered', 'not yet: trade a CRA Racing Form to the race clerk')
+                    title('Registered', 'not yet')
                 end
                 -- Latest form (or today's stats)
                 local new_ranks, new_values, new_title, new_note
