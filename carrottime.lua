@@ -2708,9 +2708,11 @@ end
 -- Each step done today? Returns a table of booleans, by step name.
 function CT_TODO.state()
     local st = {}
-    st.Report = settings.report_date == today()
     st.Condition = settings.conditions_date == today() or settings.food_date == today()
         or ((settings.affection or {}).date == today())
+    -- 1.21: the trainer gives the status report before you can ask about its condition,
+    -- so a check-up today means the report was heard (even if BirdBrain missed its line)
+    st.Report = settings.report_date == today() or st.Condition
     local list = CT_FEED.plan()
     local left = CT_FEED.left()
     st.Food = st.Condition and (left == 0 or (list ~= nil and #list == 0)) or false
