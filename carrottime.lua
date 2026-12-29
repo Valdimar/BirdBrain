@@ -2445,21 +2445,28 @@ function CT_FEED.left()
     local before = (seen and seen.date == today()) and seen.units or 0
     return math.max(0, room - math.max(0, CT_FEED.units() - before))
 end
--- Foods in the inventory, by name (cached 5 s).
+-- Foods in the inventory, by name (cached 5 s). 1.22: also the satchel, sack and case;
+-- CT_FEED.where[food] = the first bag that has it ('inventory' when you can trade it now).
+CT_FEED.BAGS = {{0, 'inventory'}, {5, 'satchel'}, {6, 'sack'}, {7, 'case'}}
 function CT_FEED.bag()
     local now = os.clock()
     if CT_FEED.bag_at and now - CT_FEED.bag_at < 5 then return CT_FEED.bag_cache end
-    local counts = {}
-    local items = windower.ffxi.get_items and windower.ffxi.get_items(0)
+    local counts, where = {}, {}
     local res_ok, res = pcall(require, 'resources')
-    for _, it in ipairs(type(items) == 'table' and items or {}) do
-        if type(it) == 'table' and it.id and it.id > 0 then
-            local log_name = res_ok and res and res.items and res.items[it.id] and res.items[it.id].enl
-            local f = FOOD_BY_LOWER.find_in(item_name(it.id)) or FOOD_BY_LOWER.find_in(log_name)
-            if f then counts[f] = (counts[f] or 0) + (tonumber(it.count) or 1) end
+    for _, b in ipairs(CT_FEED.BAGS) do
+        local items = windower.ffxi.get_items and windower.ffxi.get_items(b[1])
+        for _, it in ipairs(type(items) == 'table' and items or {}) do
+            if type(it) == 'table' and it.id and it.id > 0 then
+                local log_name = res_ok and res and res.items and res.items[it.id] and res.items[it.id].enl
+                local f = FOOD_BY_LOWER.find_in(item_name(it.id)) or FOOD_BY_LOWER.find_in(log_name)
+                if f then
+                    counts[f] = (counts[f] or 0) + (tonumber(it.count) or 1)
+                    where[f] = where[f] or b[2]
+                end
+            end
         end
     end
-    CT_FEED.bag_at, CT_FEED.bag_cache = now, counts
+    CT_FEED.bag_at, CT_FEED.bag_cache, CT_FEED.where = now, counts, where
     return counts
 end
 -- Which stats the plan still wants: 'mental' (DSC/RCP below target), 'physical', or nil.
@@ -2498,14 +2505,20 @@ function CT_FEED.plan()
     local greens_fed = 0
     for _, g in ipairs(CT_FEED.GREENS) do greens_fed = greens_fed + fed_count(g) end
     local af = (settings.affection or {}).level
+    CT_FEED.fallback = nil
     if not sick and greens_fed == 0 and (not af or af <= 6) then
+        -- 1.22 (Valdimar: "why am I being suggested Gysahl Greens?"): the greens that fit
+        -- the plan, then the other good one; Gysahl (the weakest for affection) only as a
+        -- note when neither is anywhere in your bags.
         local pick = want == 'mental' and 'Azouph Greens' or 'Sharug Greens'
-        if not bag[pick] then
-            for _, g in ipairs({want == 'mental' and 'Sharug Greens' or 'Azouph Greens', 'Gysahl Greens'}) do
-                if bag[g] then pick = g break end
-            end
-        end
+        local other = want == 'mental' and 'Sharug Greens' or 'Azouph Greens'
+        if not bag[pick] and bag[other] then pick = other end
         out[#out + 1] = {pick, 1, 'affection' .. (af and (' ' .. af .. '/8') or '')}
+        if not bag[pick] and bag['Gysahl Greens'] then
+            CT_FEED.fallback = 'no Azouph or Sharug Greens on you: Gysahl will do (smaller affection boost)'
+        else
+            CT_FEED.fallback = nil
+        end
         left = left and math.max(0, left - (CT_FEED.FILL[pick] or 1))
     end
     -- carrots for the rest
@@ -2517,6 +2530,7 @@ function CT_FEED.plan()
     end
     local note = sick and 'sick: no greens today (two greens can make it sick)'
         or (greens_fed > 0 and 'greens done today: no second one')
+        or CT_FEED.fallback
         or (left == nil and 'check up on it first to see how hungry it is') or nil
     return out, note
 end
@@ -2528,7 +2542,8 @@ function CT_FEED.text(plain)
     for _, e in ipairs(list) do
         local n = e[2]
         parts[#parts + 1] = (n and (n .. ' ') or '') .. e[1] .. ((n or 2) ~= 1 and not e[1]:find('Greens') and 's' or '')
-            .. (bag[e[1]] and '' or ' (none carried)')
+            .. ((not bag[e[1]] and ' (none carried)')
+                or (CT_FEED.where and CT_FEED.where[e[1]] ~= 'inventory' and (' (in ' .. CT_FEED.where[e[1]] .. ')')) or '')
     end
     if #parts == 0 then return note or 'nothing more today', nil end
     return table.concat(parts, ', '), note
@@ -6286,7 +6301,8 @@ COMMAND_PARTS[#COMMAND_PARTS + 1] = function(command, args, rest)
             if list then
                 for _, e in ipairs(list) do
                     windower.add_to_chat(207, '  feed ' .. (e[2] and (e[2] .. 'x ') or '') .. e[1] .. '  (' .. e[3] .. ')'
-                        .. (CT_FEED.bag()[e[1]] and '' or ' - none carried'))
+                        .. ((not CT_FEED.bag()[e[1]] and ' - none carried')
+                            or (CT_FEED.where and CT_FEED.where[e[1]] ~= 'inventory' and (' - in your ' .. CT_FEED.where[e[1]])) or ''))
                 end
                 if note then windower.add_to_chat(207, '  ' .. note) end
             end
