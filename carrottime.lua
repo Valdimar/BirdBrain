@@ -2760,14 +2760,8 @@ function CT_TODO.lines()
     else
         detail = next_advice()
     end
-    -- 1.20: the plan's daily care goes with the Care step (until care is done)
-    local extra = {}
-    if nxt == 'Care' then
-        local step = guide_step()
-        if step.daily then extra[#extra + 1] = {'Care: ' .. step.daily .. (step.daily2 and ('; ' .. step.daily2) or ''), C.text} end
-        if step.daily3 then extra[#extra + 1] = {step.daily3, C.dim} end
-    end
-    return table.concat(parts, col(C.dim, ' > ')), detail, extra
+    -- 1.24 (Valdimar): only the next thing to do; 1.20's "Care: <daily>" lines are gone
+    return table.concat(parts, col(C.dim, ' > ')), detail, {}
 end
 
 -- Pad text with spaces to a width (used for lining up columns).
