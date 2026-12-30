@@ -2421,7 +2421,9 @@ function CT_FEED.room(phrase)
     if f:find('neither', 1, true) then return 1 end
     if f:find('slightly hungry', 1, true) or f:find('little hungry', 1, true) or f:find('bit hungry', 1, true) then return 1.5 end
     if f:find('hungry', 1, true) then return 2 end
-    if f:find('full', 1, true) or f:find('satisf', 1, true) then return 0.5 end
+    -- 1.23 (Valdimar: "almost full" still takes another feeding): any other "full" phrase
+    -- leaves room for one more; only "completely full" is done
+    if f:find('full', 1, true) or f:find('satisf', 1, true) then return 1 end
     return nil
 end
 -- Carrots' worth fed today.
@@ -2525,6 +2527,9 @@ function CT_FEED.plan()
     local carrot = want == 'physical' and 'Vomp Carrot' or 'Zegham Carrot'
     if not want and not bag[carrot] and bag['Vomp Carrot'] then carrot = 'Vomp Carrot' end
     local n = left and math.floor(left + 0.25) or nil
+    -- 1.23: room left, however little, fits one more food (but not a greens AND a carrot)
+    if n == 0 and left > 0 and out[#out] and not out[#out][1]:find('Greens', 1, true) then n = 1 end
+    if n == 0 and left > 0 and #out == 0 then n = 1 end
     if n == nil or n > 0 then
         out[#out + 1] = {carrot, n, want == 'mental' and 'DSC/RCP' or (want == 'physical' and 'STR/END') or 'filler'}
     end
