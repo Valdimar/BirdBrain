@@ -28,6 +28,20 @@ return function(ctx)
     local BAGS = {'inventory', 'wardrobe', 'wardrobe2', 'wardrobe3', 'wardrobe4',
                   'wardrobe5', 'wardrobe6', 'wardrobe7', 'wardrobe8'}
     local BAG_LABEL = {inventory = 'inventory', wardrobe = 'wardrobe'}
+    -- 1.29: bag ids and equipment slot ids for the equip packet (0x050), as GearSwap sends
+    -- it. /equip by name didn't reach Valdimar's Chocobo Rope in wardrobe 5.
+    local BAG_ID = {inventory = 0, wardrobe = 8, wardrobe2 = 10, wardrobe3 = 11, wardrobe4 = 12,
+                    wardrobe5 = 13, wardrobe6 = 14, wardrobe7 = 15, wardrobe8 = 16}
+    local SLOT_ID = {main = 0, sub = 1, range = 2, ammo = 3, head = 4, body = 5, hands = 6, legs = 7,
+                     feet = 8, neck = 9, waist = 10, ear1 = 11, ear2 = 12, ring1 = 13, ring2 = 14, back = 15}
+    local packets_ok, packets = pcall(require, 'packets')
+    -- put item (bag id, index) in a slot; index 0 takes the slot off. false if no packets lib.
+    local function equip_packet(slot, bag_id, index)
+        if not packets_ok or not SLOT_ID[slot] then return false end
+        packets.inject(packets.new('outgoing', 0x050, {
+            ['Item Index'] = index or 0, ['Equip Slot'] = SLOT_ID[slot], ['Bag'] = bag_id or 0}))
+        return true
+    end
 
     -- known digging gear, for //brain gear list (from BG-Wiki)
     G.KNOWN = {
@@ -75,7 +89,8 @@ return function(ctx)
         end
     end
 
-    -- where you keep an item you could put on: 'wardrobe 2', 'inventory', or nil
+    -- where you keep an item you could put on: 'wardrobe 2', 'inventory', or nil;
+    -- then its bag id and index (for the equip packet)
     local function where(id)
         local items = windower.ffxi.get_items()
         if not items then return nil end
@@ -85,7 +100,7 @@ return function(ctx)
                 for i = 1, b.max do
                     local e = b[i]
                     if e and e.id == id then
-                        return BAG_LABEL[bag] or ('wardrobe ' .. bag:match('%d+'))
+                        return BAG_LABEL[bag] or ('wardrobe ' .. bag:match('%d+')), BAG_ID[bag], i
                     end
                 end
             end
@@ -93,6 +108,13 @@ return function(ctx)
     end
 
     -- name of what's in an equipment slot now ('' when empty)
+    -- what's in a slot now as bag id and index (0, 0 when empty)
+    local function worn_at(slot)
+        local eq = windower.ffxi.get_items('equipment')
+        if not eq then return nil end
+        local key = EQ_KEY[slot] or slot
+        return eq[key .. '_bag'] or 0, eq[key] or 0
+    end
     local function wearing(slot)
         local eq = windower.ffxi.get_items('equipment')
         if not eq then return nil end
@@ -163,10 +185,12 @@ return function(ctx)
         local list = slots_set(t)
         if #list == 0 then return end
         local cmds, put, missing = {}, {}, {}
-        local use = {}
+        local use, at = {}, {}
         for _, slot in ipairs(list) do
             local id = find_item(t[slot])
-            if id and where(id) then use[#use + 1] = slot else missing[#missing + 1] = t[slot] end
+            local w, bag_id, index = nil, nil, nil
+            if id then w, bag_id, index = where(id) end
+            if w then use[#use + 1] = slot; at[slot] = {bag_id, index} else missing[#missing + 1] = t[slot] end
         end
         if #use == 0 then
             ctx.log('Digging gear: none of it is in your inventory or wardrobes (' .. table.concat(missing, ', ') .. ').')
@@ -177,13 +201,21 @@ return function(ctx)
             saved = nil
         else
             saved = {}
-            for _, slot in ipairs(use) do saved[slot] = wearing(slot) end
+            for _, slot in ipairs(use) do
+                local b, i = worn_at(slot)
+                saved[slot] = {name = wearing(slot), bag = b, index = i}
+            end
         end
-        for _, slot in ipairs(use) do
-            cmds[#cmds + 1] = ('input /equip %s "%s"'):format(slot, t[slot])
-            put[#put + 1] = t[slot]
-        end
+        -- lock GearSwap's slots first, then the equip packets a little later
         send(cmds)
+        for _, slot in ipairs(use) do put[#put + 1] = t[slot] end
+        coroutine.schedule(function()
+            for _, slot in ipairs(use) do
+                if not equip_packet(slot, at[slot][1], at[slot][2]) then
+                    windower.send_command(('input /equip %s "%s"'):format(slot, t[slot]))
+                end
+            end
+        end, #cmds > 0 and 0.5 or 0)
         G.worn, G.slots = true, use
         ctx.dbg('GEAR', 'equip: ' .. table.concat(put, ', '))
         -- check it actually went on a moment later
@@ -200,7 +232,7 @@ return function(ctx)
                 ctx.log('Digging gear on: ' .. table.concat(put, ', ') ..
                     (#missing > 0 and ('. Not found: ' .. table.concat(missing, ', ')) or '') .. '.')
             end
-        end, 0.4 * #cmds + 1.5)
+        end, 3)
     end
 
     -- take it off again (auto-dig stop, or //brain gear remove)
@@ -215,8 +247,12 @@ return function(ctx)
         elseif saved then
             for _, slot in ipairs(use) do
                 local was = saved[slot]
-                if was == '' then cmds[#cmds + 1] = 'input /equip ' .. slot
-                elseif was then cmds[#cmds + 1] = ('input /equip %s "%s"'):format(slot, was) end
+                if was then
+                    if not equip_packet(slot, was.bag, was.index) then
+                        if was.name == '' then cmds[#cmds + 1] = 'input /equip ' .. slot
+                        else cmds[#cmds + 1] = ('input /equip %s "%s"'):format(slot, was.name) end
+                    end
+                end
             end
         end
         send(cmds)
