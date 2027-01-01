@@ -3030,7 +3030,7 @@ local function build_panel()
         local base, same_day = CT_AFF.base(af)
         local trend = (base and lv > base) and (' +' .. (lv - base))
             or ((base and lv < base) and (' -' .. (base - lv)) or '')
-        if trend ~= '' and same_day then trend = trend .. ' today (' .. base .. '/8 this morning)' end
+        if trend ~= '' and same_day then trend = trend .. ' today (was ' .. base .. ')' end
         add(col(C.label, pad('Affect', 7)) .. col(lv <= 2 and C.bad or (lv <= 4 and C.warn or C.good), lv .. '/8 '
             .. CT_AFF.SHORT[lv]) .. col(lv < (base or lv) and C.bad or C.good, trend)
             .. (af.date ~= today() and col(C.dim, ' (' .. af.date:sub(6) .. ')') or ''))
@@ -3300,7 +3300,7 @@ local function build_panel()
                     new_ranks = settings.stats
                     new_values = (card and card.date == today()) and card.values or nil
                     new_title = 'Now'
-                    new_note = new_values and 'today\'s card (no untraded form)' or 'today\'s check-up (no untraded form)'
+                    new_note = new_values and 'today\'s card' or 'today\'s check-up'
                 end
                 add('')
                 title(new_title, new_note)
