@@ -2818,8 +2818,9 @@ CT_FOODW = {lines = {}, CATS = {
     {'Salads', {'Celerity Salad', 'Tornado Salad'}, 'Cures and affection (chocobucks, Goblin Box).'},
     {'Other', {'Lethe Potage', 'Lethe Consomme', 'Potion'}, 'Ability erasers, and what does nothing.'},
 }}
+-- 1.25 (Valdimar): no [Plan] button; the plan stays in the main window.
 CT_POP = {text = {}, BUTTONS = {{'Stats', 'stats', 'Stats'}, {'Care', "today's care", "Today's care"},
-    {'Plan', 'plan', 'Plan'}, {'Racing', 'racing', 'Racing'}}}
+    {'Racing', 'racing', 'Racing'}}}
 local function section(name, right)
     local folded = settings and settings.ui and settings.ui.folded and settings.ui.folded[name:lower()]
     local btn = col({200, 220, 255}, folded and ' [+]' or ' [-]')
@@ -2939,6 +2940,8 @@ local function build_panel()
     -- in a window of its own (green while it's out), so the main window stays small
     if CT_POP.ui then
         local popped = settings.ui.popped or {}
+        popped.plan = nil
+    popped.plan = nil     -- 1.25: the plan can't be popped out any more
         local row = {}
         for _, b in ipairs(CT_POP.BUTTONS) do
             row[#row + 1] = col(popped[b[2]] and C.good or {200, 220, 255}, '[' .. b[1] .. ']')
@@ -3335,6 +3338,7 @@ local function build_panel()
     -- header lines' numbers, for the window's buttons.
     local folded = settings.ui.folded or {}
     local popped = settings.ui.popped or {}
+    popped.plan = nil     -- 1.25: the plan can't be popped out any more
     local shown, skipping = {}, false
     local out          -- the popped section being collected (0.42)
     CT_FOLD.lines = {}
@@ -6872,7 +6876,7 @@ return {
                 return say(b[3] .. ((settings.ui.popped or {})[b[2]] and ' in its own window.' or ' back in the main window.'))
             end
         end
-        say('usage: //brain pop stats | care | plan | racing | all | none  (or click its button at the top)')
+        say('usage: //brain pop stats | care | racing | all | none  (or click its button at the top)')
     end,
     -- for racing.lua: the chocobo's name, and the raising panel's race list (date, place)
     chocobo = function() return settings and settings.chocobo_name end,
