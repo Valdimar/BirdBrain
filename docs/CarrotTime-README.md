@@ -174,7 +174,7 @@ greens help on those days.
 | `history` / `export` | Rank changes by day / daily history to `data/<Character>_history.csv` |
 | `card [n]` / `paddock` | Chocobo card values / the chocobo you're viewing in the paddocks |
 | `race win\|loss\|place <n>` / `race history` | Race record |
-| `reminder on\|off` | Reminder in your trainer's town when today's care isn't done |
+| `reminder on\|off` | Chat reminder in your trainer's town when today's care isn't done (the window no longer pops up) |
 | `note <text>` / `notes [clear]` | Notes |
 | `chatcolor <n>` | Colour of the load message (207) |
 | `debug [on\|off]` | Record everything to `data/debug/` |

@@ -120,8 +120,8 @@
               ("getting along well with Chaos", 3 meetings = a story) are
               tracked; //brain finds choco, //brain friends.
             - Visit reminder: entering your trainer's town (or logging in) with
-              today's care unfinished gives a chat reminder and shows the panel
-              for 20 seconds. //brain reminder on|off.
+              today's care unfinished gives a chat reminder
+              (chat only since 1.28). //brain reminder on|off.
             - README.md (install, panel, commands, guide, debug logs).
       v2.5  Lost chocobo chick tracker (owner lists from BG-Wiki): the
             trainer's clues (first letter, race / gender, job) are read
@@ -6756,8 +6756,7 @@ end
 -- Towns with the raising NPCs: Southern San d'Oria, Bastok Mines, Windurst Woods.
 local STABLE_ZONES = {[230] = "San d'Oria", [234] = 'Bastok', [241] = 'Windurst'}
 
--- Visit reminder: if today's care isn't finished, say what's next and show the panel
--- for 20 seconds.
+-- Visit reminder: if today's care isn't finished, say what's next in chat.
 local function remind(where)
     if not settings or not settings.ui.reminder or care_done_today() then
         return
@@ -6765,8 +6764,7 @@ local function remind(where)
     local load_color = tonumber(settings.ui.load_color) or 207
     windower.add_to_chat(load_color, '[BirdBrain] ' .. where .. ': ' .. next_advice()
         .. ' (reset in ' .. reset_text() .. ').')
-    peek_until = os.clock() + 20
-    update_ui()
+    -- 1.28 (Valdimar): chat only; the window no longer pops up for 20 s on entering town
 end
 
 -- Entering the town of your raising NPC: remind 5 seconds later (after zoning settles).
