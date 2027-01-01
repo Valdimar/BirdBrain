@@ -2963,6 +2963,16 @@ local function build_panel()
             .. col(C.label, nxt[2] .. ' in ' .. left .. 'd')
     end
     add(stage_line)
+    -- 1.26 (Valdimar): days left until care plans stop raising stats (day 64)
+    if stage ~= 'Egg' and stage ~= 'Retired' and age then
+        if age < 64 then
+            local left = 64 - age
+            add(col(C.label, 'Stats ') .. col(left <= 7 and C.warn or C.text, 'stop in ' .. left .. 'd')
+                .. col(C.dim, ' (day 64: care plans end)'))
+        else
+            add(col(C.label, 'Stats ') .. col(C.dim, 'set since day 64 (tokens only)'))
+        end
+    end
 
     -- Energy (1.11, Valdimar): an HP-style bar. nui draws the '#'/'.' run as the game's
     -- gauge (nui_view's gauge_line) with the value at the right; the text overlay shows
