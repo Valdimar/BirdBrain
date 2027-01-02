@@ -226,7 +226,7 @@ local function place_line(str)
         local j = i
         while j <= n and cs[j][1] == ' ' do j = j + 1 end
         if j > n then break end
-        local run = {col = j - 1, chars = {}}
+        local run = {col = j - 1, gap = j - i, chars = {}}
         local k = j
         local word = #runs == 0   -- the line's first run, still one word: a label
         while k <= n do
@@ -252,8 +252,11 @@ local function place_line(str)
         -- a '*' marker hangs left, so the name after it lines up with the rest
         if first == '*' and run.chars[2] then x = (run.col + 1) * P.cw - adv('*') end
         if ri > 1 then
-            if first == '(' or first == '~' or first == '[' then
-                x = right + P.sp * 2 -- a note after a value: just two spaces on
+            -- a note after a value: just two spaces on. A '[' button padded further out (3+
+            -- spaces, like a tick box after a padded column) goes on the grid instead, so a
+            -- column of boxes lines up.
+            if first == '(' or first == '~' or (first == '[' and run.gap <= 2) then
+                x = right + P.sp * 2
             else
                 x = math.max(x, right + P.sp * 2)
             end

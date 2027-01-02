@@ -3001,10 +3001,10 @@ local function build_panel()
     if stage ~= 'Egg' and stage ~= 'Retired' and age then
         if age < 64 then
             local left = 64 - age
-            add(col(C.label, 'Stats ') .. col(left <= 7 and C.warn or C.text, 'stop in ' .. left .. 'd')
+            add(col(C.label, pad('Stats', 8)) .. col(left <= 7 and C.warn or C.text, 'stop in ' .. left .. 'd')
                 .. col(C.dim, ' (day 64: care plans end)'))
         else
-            add(col(C.label, 'Stats ') .. col(C.dim, 'set since day 64 (tokens only)'))
+            add(col(C.label, pad('Stats', 8)) .. col(C.dim, 'set since day 64 (tokens only)'))
         end
     end
 
@@ -3017,7 +3017,7 @@ local function build_panel()
         local filled = math.max(0, math.min(cells, math.floor(e * cells / 100 + 0.5)))
         local ws = walk_status(e)
         local bar_col = (ws == 'yes' and C.good) or (ws == 'maybe' and C.text) or C.warn
-        add(col(C.label, 'Energy ') .. col(bar_col, string.rep('#', filled)) .. col(C.dim, string.rep('.', cells - filled))
+        add(col(C.label, pad('Energy', 8)) .. col(bar_col, string.rep('#', filled)) .. col(C.dim, string.rep('.', cells - filled))
             .. '  ' .. col(est and C.dim or C.text, (est and '~' or '') .. e .. '/100'))
     end
 
@@ -3035,26 +3035,26 @@ local function build_panel()
                 or ((f:find('hungry', 1, true) or f:find('starv', 1, true) or f:find('empty', 1, true)) and C.warn)
                 or C.text
             if 7 + #settings.food_level + #SEP + #fed_txt <= PANEL_WIDTH then
-                add(col(C.label, pad('Food', 7)) .. col(fc, settings.food_level)
+                add(col(C.label, pad('Food', 8)) .. col(fc, settings.food_level)
                     .. col(C.dim, SEP) .. col(fed_col, fed_txt))
             else
-                add_wrapped('Food', settings.food_level, fc, 7)
+                add_wrapped('Food', settings.food_level, fc, 8)
                 add(string.rep(' ', 7) .. col(fed_col, fed_txt))
             end
             if not fresh then
                 add(string.rep(' ', 7) .. col(C.dim, '(not checked today)'))
             end
         else
-            add(col(C.label, pad('Food', 7)) .. col(fed_col, fed_txt))
+            add(col(C.label, pad('Food', 8)) .. col(fed_col, fed_txt))
         end
         -- 1.14: what to feed today
         local ftxt, fnote = CT_FEED.text()
         if ftxt then
-            add_wrapped('Feed', ftxt, (ftxt:find('nothing more', 1, true) and C.dim) or C.text, 7)
-            if fnote and fnote ~= ftxt then add_wrapped('', fnote, C.dim, 7) end
+            add_wrapped('Feed', ftxt, (ftxt:find('nothing more', 1, true) and C.dim) or C.text, 8)
+            if fnote and fnote ~= ftxt then add_wrapped('', fnote, C.dim, 8) end
         end
         if settings.likes ~= '' then
-            add_wrapped('Likes', settings.likes, C.text, 7)
+            add_wrapped('Likes', settings.likes, C.text, 8)
         end
     end
     -- Affection (0.39): the check-up's level, 1-8, with the change since the last day
@@ -3065,25 +3065,25 @@ local function build_panel()
         local trend = (base and lv > base) and (' +' .. (lv - base))
             or ((base and lv < base) and (' -' .. (base - lv)) or '')
         if trend ~= '' and same_day then trend = trend .. ' today (was ' .. base .. ')' end
-        add(col(C.label, pad('Affect', 7)) .. col(lv <= 2 and C.bad or (lv <= 4 and C.warn or C.good), lv .. '/8 '
+        add(col(C.label, pad('Affect', 8)) .. col(lv <= 2 and C.bad or (lv <= 4 and C.warn or C.good), lv .. '/8 '
             .. CT_AFF.SHORT[lv]) .. col(lv < (base or lv) and C.bad or C.good, trend)
             .. (af.date ~= today() and col(C.dim, ' (' .. af.date:sub(6) .. ')') or ''))
     end
     if stage ~= 'Egg' and settings.conditions_date ~= '' then
         local fresh = settings.conditions_date == today()
         if #settings.conditions == 0 then
-            add(col(C.label, pad('Status', 7)) .. col(C.dim, 'nothing unusual'
+            add(col(C.label, pad('Status', 8)) .. col(C.dim, 'nothing unusual'
                 .. (fresh and '' or ' (old check-up)')))
         else
             for i, name in ipairs(settings.conditions) do
                 local c = CONDITION_BY_NAME[name] or {}
-                add_wrapped(i == 1 and 'Status' or '', name, not fresh and C.dim or (c.good and C.good or C.warn), 7)
+                add_wrapped(i == 1 and 'Status' or '', name, not fresh and C.dim or (c.good and C.good or C.warn), 8)
                 if c.cure and not c.good and fresh then
                     local given = CONDITIONS.cure_given(c)
                     if given then
-                        add_wrapped('', 'Cure given: ' .. given .. ' (clears by a later check-up)', C.good, 7)
+                        add_wrapped('', 'Cure given: ' .. given .. ' (clears by a later check-up)', C.good, 8)
                     else
-                        add_wrapped('', 'Cure: ' .. CONDITIONS.cure_text(c), C.text, 7)
+                        add_wrapped('', 'Cure: ' .. CONDITIONS.cure_text(c), C.text, 8)
                     end
                 end
             end
@@ -3091,7 +3091,7 @@ local function build_panel()
     end
 
     if stage ~= 'Egg' and care_today().energetic then
-        add_wrapped('Today', 'Full of energy: focus on physical care', C.good, 7)
+        add_wrapped('Today', 'Full of energy: focus on physical care', C.good, 8)
     end
 
     if stage == 'Egg' then
@@ -3181,10 +3181,10 @@ local function build_panel()
             local p = guide_phase()
             add('')
             add(section('Plan', col(C.dim, 'phase ' .. p .. '/4: ') .. col(C.text, GUIDE_PHASES[p].name)))
-            add(col(C.label, 'Now   ') .. col(C.accent, step.plan))
-            add(col(C.label, '      ') .. col(C.dim, step.why))
+            add(col(C.label, pad('Now', 8)) .. col(C.accent, step.plan))
+            add_wrapped('', step.why, C.dim, 8)
             if step.until_ then
-                add(col(C.label, 'Until ') .. col(C.text, step.until_))
+                add(col(C.label, pad('Until', 8)) .. col(C.text, step.until_))
             end
             local cp = care_plan_state()
             if cp then
@@ -3192,13 +3192,13 @@ local function build_panel()
                 local when = cp.ended and ' (ended)' or (cp.days > 0 and (', day ' .. cp.day .. '/' .. cp.days)
                     or (', day ' .. cp.day))
                 local note = (cp.name == 'Basic Care' and not match) and ' - small gains only' or ''
-                add_wrapped('Set', cp.name .. when .. note, (match and not cp.ended) and C.good or C.warn, 6)
+                add_wrapped('Set', cp.name .. when .. note, (match and not cp.ended) and C.good or C.warn, 8)
             else
-                add(col(C.label, 'Set   ') .. col(C.dim, 'read at the next check-up'))
+                add(col(C.label, pad('Set', 8)) .. col(C.dim, 'read at the next check-up'))
             end
             -- 1.20 (Valdimar): the Daily lines moved to the bottom, under the Care step
             if step.next then
-                add(col(C.label, 'Next  ') .. col(C.dim, step.next))
+                add(col(C.label, pad('Next', 8)) .. col(C.dim, step.next))
             end
         end
 
@@ -3207,19 +3207,19 @@ local function build_panel()
             add('')
             local abil = active_abilities()
             if #abil == 0 then
-                add(col(C.label, pad('Abilities', 10)) .. col(C.dim, 'none yet'))
+                add(col(C.label, pad('Learned', 8)) .. col(C.dim, 'none yet'))
             else
                 -- wrap the list so it never runs past the panel width
                 local row, first = '', true
                 for i, a in ipairs(abil) do
                     local piece = a .. (i < #abil and ',' or '')
-                    if row ~= '' and 10 + #row + 1 + #piece > PANEL_WIDTH then
-                        add(col(C.label, pad(first and 'Abilities' or '', 10)) .. col(C.text, row))
+                    if row ~= '' and 8 + #row + 1 + #piece > PANEL_WIDTH then
+                        add(col(C.label, pad(first and 'Learned' or '', 8)) .. col(C.text, row))
                         row, first = '', false
                     end
                     row = row == '' and piece or (row .. ' ' .. piece)
                 end
-                add(col(C.label, pad(first and 'Abilities' or '', 10)) .. col(C.text, row))
+                add(col(C.label, pad(first and 'Learned' or '', 8)) .. col(C.text, row))
             end
             -- 1.18 (Valdimar): one story a line, story -> the ability it teaches, picks first
             -- (bright, "pick"), the rest dim. Columns after 2+ spaces line up on nui's grid.
@@ -3244,7 +3244,7 @@ local function build_panel()
                 end
             end
             for i, l in ipairs(need) do
-                add_wrapped(i == 1 and 'Walks' or '', l, C.text, 10)
+                add_wrapped(i == 1 and 'Walks' or '', l, C.text, 8)
             end
             for i, st in ipairs(owned) do
                 local word = st.name:match('[Ss]tory of an? (%S+)') or st.name
@@ -3255,7 +3255,7 @@ local function build_panel()
                 local status = (learned and col(C.accent, 'learned'))
                     or (picked and (held and col(C.good, 'have') or col(C.bad, 'need')))
                     or col(C.dim, 'skip')
-                add(col(C.label, pad(i == 1 and 'Stories' or '', 10))
+                add(col(C.label, pad(i == 1 and 'Stories' or '', 8))
                     .. col(wc, pad(word, 11))
                     .. col(picked and C.text or C.dim, pad(st.ability, 17))
                     .. status)
@@ -3272,7 +3272,7 @@ local function build_panel()
             if lc.active and not lc.done then
                 add('')
                 add(section('Lost chick', col(C.dim, chick_nation())))
-                add_wrapped('Clues', chick_clue_text(), C.text, 7)
+                add_wrapped('Clues', chick_clue_text(), C.text, 8)
                 local names = {}
                 for _, o in ipairs(chick_candidates()) do
                     names[#names + 1] = o[1] .. (o[6] and (' ' .. o[6]) or '')
@@ -3352,17 +3352,17 @@ local function build_panel()
                 if card then
                     add('')
                     local r = ride_stats(card)
-                    add(col(C.label, pad('Ride', 7)) .. col(C.text,
+                    add(col(C.label, pad('Ride', 8)) .. col(C.text,
                         string.format('%.1f%% speed, %d min', r.speed, r.time)))
-                    add(col(C.label, pad('', 7)) .. col(C.dim,
+                    add(col(C.label, pad('', 8)) .. col(C.dim,
                         string.format('silks: %.1f%%, %d min', r.speed_silks, r.time_silks)))
-                    add_wrapped('Nature', card.temperament, C.text, 7)
+                    add_wrapped('Nature', card.temperament, C.text, 8)
                 end
                 local wins, losses = race_totals()
                 if #settings.race_history == 0 then
-                    add(col(C.label, pad('Races', 7)) .. col(C.dim, 'none yet'))
+                    add(col(C.label, pad('Races', 8)) .. col(C.dim, 'none yet'))
                 else
-                    add(col(C.label, pad('Races', 7)) .. col(C.good, wins .. (wins == 1 and ' win' or ' wins'))
+                    add(col(C.label, pad('Races', 8)) .. col(C.good, wins .. (wins == 1 and ' win' or ' wins'))
                         .. '  ' .. col(C.text, losses .. ' other'))
                 end
             end
@@ -3373,7 +3373,7 @@ local function build_panel()
     add(rule())
     -- 1.15: the day's steps, then what to do for the next one
     local steps, detail, extra = CT_TODO.lines()
-    if steps then add(col(C.label, 'Today  ') .. steps) end
+    if steps then add(col(C.label, pad('Today', 8)) .. steps) end
     add_wrapped('> ', detail, C.text, 2)     -- wraps instead of being cut off
     for _, e in ipairs(extra or {}) do add_wrapped('', e[1], e[2], 2) end
 
@@ -3645,7 +3645,7 @@ function CT_PICK.text()
     CT_PICK.lines = {}
     local btn = {200, 220, 255}
     local function add(l, what) L[#L + 1] = l; CT_PICK.lines[#L] = what end
-    add(col(C.label, pad('CHOOSE TWO ABILITIES', 41)) .. col(btn, '[x]'), '__close')
+    add(col(C.label, pad('CHOOSE TWO ABILITIES', 34)) .. col(btn, '[x]'), '__close')
     add(col(C.dim, 'A chocobo learns 2 at most and keeps them.'))
     add(col(C.dim, 'Click to pick; learning needs DSC D (64+).'))
     for _, a in ipairs(CT_PICK.ORDER) do
@@ -3657,14 +3657,14 @@ function CT_PICK.text()
             or (st and has_story(st) and col(C.text, 'story: have it'))
             or col(C.dim, 'story: ' .. (st and story_how(st) or '?'))
         add('')
-        add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 24))
+        add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 17))
             .. col(on and C.good or btn, on and '[x]' or '[ ]'), a)
         add('  ' .. col(C.dim, info[2]))
         add('  ' .. where)
     end
     add('')
     add(col(C.text, 'Picked: ' .. (#d > 0 and table.concat(d, ' + ') or 'none')))
-    add(col(CT_PICK.note and C.warn or C.dim, pad(CT_PICK.note or (#d == 2 and 'Save to keep them' or 'pick ' .. (2 - #d) .. ' more'), 40))
+    add(col(CT_PICK.note and C.warn or C.dim, pad(CT_PICK.note or (#d == 2 and 'Save to keep them' or 'pick ' .. (2 - #d) .. ' more'), 34))
         .. col(btn, '[Save]'), '__save')
     return table.concat(L, '\n')
 end
@@ -3939,7 +3939,7 @@ function CT_SETUP.text()
     CT_SETUP.lines = {}
     local function add(l, what) L[#L + 1] = l; CT_SETUP.lines[#L] = what end
     add(col(C.label, pad('CHOCOBO SETUP  ' .. d.step .. '/5', 40))
-        .. col(btn, d.step > 1 and '[<]  [x]' or '     [x]'), '__close')
+        .. col(btn, d.step > 1 and '[<]  [x]' or '    [x]'), '__close')
     add('')
     if d.step == 1 then
         add(col(C.text, 'What kind of chocobo are you raising?'))
@@ -3976,7 +3976,7 @@ function CT_SETUP.text()
             for _, x in ipairs(d.picks or {}) do if x == a then on = true end end
             local st = story_for_ability(a)
             add('')
-            add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 24))
+            add(col(on and C.good or C.text, pad(a, 17)) .. col(info[1] == 'Racing' and C.accent or C.warn, pad(info[1], 17))
                 .. col(on and C.good or btn, on and '[x]' or '[ ]'), 'pick:' .. a)
             add('  ' .. col(C.dim, info[2]))
             add('  ' .. (settings.abilities[a] and col(C.good, 'learned')
@@ -3984,13 +3984,15 @@ function CT_SETUP.text()
         end
         add('')
         add(col(C.text, 'Picked: ' .. (#(d.picks or {}) > 0 and table.concat(d.picks, ' + ') or 'none')))
-        add(col(d.note and C.warn or C.dim, pad(d.note or (#(d.picks or {}) == 2 and '' or 'pick ' .. (2 - #(d.picks or {})) .. ' more'), 40))
+        add(col(d.note and C.warn or C.dim, pad(d.note or (#(d.picks or {}) == 2 and '' or 'pick ' .. (2 - #(d.picks or {})) .. ' more'), 34))
             .. col(btn, '[Next]'), '__picks')
     else
         add(col(C.text, 'Ready:'))
-        add('  ' .. col(C.accent, CT_PLAN.LABEL[d.plan]) .. col(C.dim, '  ' .. CT_PLAN.ABOUT[d.plan]))
-        add('  ' .. col(C.text, 'Abilities: ') .. col(C.good, table.concat(d.picks or {}, ' + ')))
-        add('  ' .. col(C.text, 'Kamp Kweh: ') .. col(d.kamp and C.good or C.dim, d.kamp and 'yes, reminded daily' or 'no'))
+        -- one value column (after 2+ spaces, so nui puts it on the grid)
+        add('  ' .. col(C.text, pad('Plan', 12)) .. col(C.accent, CT_PLAN.LABEL[d.plan]))
+        add('  ' .. col(C.text, pad('', 12)) .. col(C.dim, CT_PLAN.ABOUT[d.plan]))
+        add('  ' .. col(C.text, pad('Abilities', 12)) .. col(C.good, table.concat(d.picks or {}, ' + ')))
+        add('  ' .. col(C.text, pad('Kamp Kweh', 12)) .. col(d.kamp and C.good or C.dim, d.kamp and 'yes, reminded daily' or 'no'))
         add('')
         add(col(C.dim, pad('', 34)) .. col(btn, '[Finish]'), '__finish')
     end

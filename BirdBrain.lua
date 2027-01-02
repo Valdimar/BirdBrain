@@ -1,6 +1,13 @@
 _addon.name     = 'BirdBrain'
 _addon.author   = 'Valdimar @ Phoenix' -- auto-dig based on Velner/chocodig
-_addon.version  = '1.30'
+_addon.version  = '1.31'
+
+-- digging panel: a value, then a side note in a third column (Wing / Next dig / Session),
+-- padded so every note starts at the same place (15 characters after the value)
+function DIG_COL3(value, note)
+    local plain = value:gsub('\\cs%(%d+,%d+,%d+%)', ''):gsub('\\cr', '')
+    return value .. string.rep(' ', math.max(2, 15 - #plain)) .. note
+end
 _addon.commands = {'birdbrain', 'brain'}
 
 -- BirdBrain: chocobo digging (BirdUp 5.4) and chocobo raising (CarrotTime
@@ -1234,10 +1241,9 @@ local function update_hud(now)
         row('Hit rate', ('%.1f%%'):format(rate)),
         row('Greens', g_col .. (greens and tostring(greens) or '?') .. C.r),
         row('Inventory', inv_text),
-        row('Next dig', (S.running and zw > 0) and (C.warn .. ('zone wait %ds'):format(math.ceil(zw)) .. C.r)
-            or (S.running and (countdown .. 's') or '-')) ..
-            '  ' .. C.dim .. ('%.1f/%.1fy'):format(d, settings.required_distance) .. C.r,
-        row('Session', fmt_time(elapsed) .. '  ' .. C.dim .. ('%d/hr'):format(math.floor(per_hr + 0.5)) .. C.r),
+        row('Next dig', DIG_COL3((S.running and zw > 0) and (C.warn .. ('zone wait %ds'):format(math.ceil(zw)) .. C.r)
+            or (S.running and (countdown .. 's') or '-'), C.dim .. ('%.1f/%.1fy'):format(d, settings.required_distance) .. C.r)),
+        row('Session', DIG_COL3(fmt_time(elapsed), C.dim .. ('%d/hr'):format(math.floor(per_hr + 0.5)) .. C.r)),
         row('Lifetime', commas(life.successes) .. C.dim .. ' finds' .. C.r),
     }
     -- digging gear, after Inventory (only when you've entered some)
@@ -1253,8 +1259,8 @@ local function update_hud(now)
     -- Wing Skill and the dig cooldown that goes with it
     local wr = wing_rank(life.wing)
     if wr then
-        table.insert(rows, 2, row('Wing', ('%s%d %s  %s%ds cooldown%s'):format(
-            life.wing_approx and '~' or '', life.wing, wr[1], C.dim, wr[4], C.r)))
+        table.insert(rows, 2, row('Wing', DIG_COL3(('%s%d %s'):format(life.wing_approx and '~' or '', life.wing, wr[1]),
+            ('%s%ds cooldown%s'):format(C.dim, wr[4], C.r))))
     else
         table.insert(rows, 2, row('Wing', C.dim .. '? (//brain wing <level>)' .. C.r))
     end

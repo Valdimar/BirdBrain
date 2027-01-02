@@ -316,10 +316,16 @@ local function build()
     P.official_line = #lines
     for _, o in ipairs(folded and {} or OFFICIAL) do
         local ok = rec.cleared[o[1]]
-        add((ok and (C.good .. '[x] ') or (C.dim .. '[ ] ')) .. C.r
+        -- each column its own run (2+ spaces before it), so nui puts it on the digit grid;
+        -- numbers right-aligned, so the fee's CB and the prize's gil line up row to row
+        local fee = o[4]:match('^(%d+) CB$')
+        fee = fee and (string.rep(' ', 2 - #fee) .. fee .. ' CB') or o[4]
+        local gil, rest = o[5]:match('^(%d+)( gil)')
+        local prize = gil and (string.rep(' ', 5 - #gil) .. gil .. rest) or o[5]:match('^[^,]+')
+        add((ok and (C.good .. '[x]  ') or (C.dim .. '[ ]  ')) .. C.r
             .. (ok and C.dim or C.text) .. pad(o[1], 18) .. C.r
-            .. C.label .. pad(o[2] == 1 and '1st' or (ordinal(o[2]) .. '+'), 5) .. C.r
-            .. C.dim .. pad(o[4], 7) .. o[5]:match('^[^,]+') .. C.r)
+            .. C.label .. pad(o[2] == 1 and '1st' or (ordinal(o[2]) .. '+'), 6) .. C.r
+            .. C.dim .. pad(fee, 7) .. prize .. C.r)
     end
     return table.concat(lines, '\n')
 end
