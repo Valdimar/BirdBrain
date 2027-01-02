@@ -294,17 +294,14 @@ local function build()
                     if not you and RANK_VALUE[l] and m and RANK_VALUE[m] then
                         c = RANK_VALUE[l] > RANK_VALUE[m] and C.warn or (RANK_VALUE[l] < RANK_VALUE[m] and C.good or C.text)
                     end
-                    cells[#cells + 1] = c .. l .. C.r
+                    cells[#cells + 1] = c .. pad(l, 4) .. C.r
                 end
-                local stats_plain = 0
-                for _, st in ipairs(STATS) do stats_plain = stats_plain + #(RACERS.letter(r[st]) or '?') end
                 -- short orders and abilities, to keep the window narrow
                 local ab = (r.abilities and r.abilities ~= 'None') and r.abilities:gsub('%s*[&,]%s*', '+') or ''
                 local o = (r.orders or ''):lower()
                 o = o:find('pace') and 'Pace' or (o:find('spurt') and 'Spurt' or (o:find('sprint') and 'Sprint' or ''))
                 add(C.label .. pad(i, 2) .. C.r .. (you and C.title or C.text) .. pad(you and 'You' or nm, 17) .. C.r
-                    .. table.concat(cells, C.dim .. '/' .. C.r) .. string.rep(' ', math.max(2, 13 - stats_plain - 3))
-                    .. C.dim .. pad(o, 8) .. C.r .. C.accent .. ab .. C.r)
+                    .. table.concat(cells) .. C.dim .. pad(o, 8) .. C.r .. C.accent .. ab .. C.r)
             end
         end
     end
@@ -371,14 +368,12 @@ local function build_racers()
             if RANK_VALUE[l] and m and RANK_VALUE[m] then
                 c = RANK_VALUE[l] > RANK_VALUE[m] and C.warn or (RANK_VALUE[l] < RANK_VALUE[m] and C.good or C.text)
             end
-            cells[#cells + 1] = c .. l .. C.r
-            plain = plain + #l
+            cells[#cells + 1] = c .. pad(l, 4) .. C.r -- 1.33: each stat its own column
         end
         local ab = (r.abilities and r.abilities ~= 'None') and r.abilities:gsub('%s*[&,]%s*', '+') or ''
         local o = (r.orders or ''):lower()
         o = o:find('pace') and 'Pace' or (o:find('spurt') and 'Spurt' or (o:find('sprint') and 'Sprint' or ''))
-        add(C.text .. pad(r.name or '?', 17) .. C.r .. table.concat(cells, C.dim .. '/' .. C.r)
-            .. string.rep(' ', math.max(2, 13 - plain - 3)) .. C.dim .. pad(o, 8) .. C.r .. C.accent .. ab .. C.r)
+        add(C.text .. pad(r.name or '?', 17) .. C.r .. table.concat(cells) .. C.dim .. pad(o, 8) .. C.r .. C.accent .. ab .. C.r)
     end
     -- a short last page keeps the window's size, so the buttons stay put
     if pages > 1 then
