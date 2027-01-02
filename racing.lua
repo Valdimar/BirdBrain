@@ -53,7 +53,7 @@ local C = {
     dim = '\\cs(85,90,100)', good = '\\cs(125,215,125)', warn = '\\cs(255,185,80)',
     accent = '\\cs(125,190,255)', btn = '\\cs(200,220,255)', r = '\\cr',
 }
-local WIDTH = 46
+local WIDTH = 60   -- 1.34: the Next Race rows with column heads are 60 wide
 
 local P = {
     char = nil, data = nil, path = nil,
@@ -280,6 +280,8 @@ local function build()
             add(C.dim .. 'look at a race\'s entries with the race clerk' .. C.r)
         else
             local me = cur.mine or {}
+            -- 1.34: column heads, like the Racing section's STR / END / DSC / RCP
+            add(C.dim .. string.rep(' ', 19) .. 'STR  END  DSC  RCP  Orders' .. C.r)
             local mine_letter = {}
             for _, st in ipairs(STATS) do mine_letter[st] = RACERS.letter(me[st]) end
             for _, en in ipairs(cur.entries) do
@@ -294,7 +296,7 @@ local function build()
                     if not you and RANK_VALUE[l] and m and RANK_VALUE[m] then
                         c = RANK_VALUE[l] > RANK_VALUE[m] and C.warn or (RANK_VALUE[l] < RANK_VALUE[m] and C.good or C.text)
                     end
-                    cells[#cells + 1] = c .. pad(l, 4) .. C.r
+                    cells[#cells + 1] = c .. pad(l, 5) .. C.r
                 end
                 -- short orders and abilities, to keep the window narrow
                 local ab = (r.abilities and r.abilities ~= 'None') and r.abilities:gsub('%s*[&,]%s*', '+') or ''
@@ -358,6 +360,7 @@ local function build_racers()
     end
     local mine_letter = {}
     for _, st in ipairs(STATS) do mine_letter[st] = RACERS.letter(me[st]) end
+    if #list > 0 then add(C.dim .. string.rep(' ', 17) .. 'STR  END  DSC  RCP  Orders' .. C.r) end
     for i = (pg - 1) * per + 1, math.min(#list, pg * per) do
         local r = list[i]
         local cells, plain = {}, 0
@@ -368,7 +371,7 @@ local function build_racers()
             if RANK_VALUE[l] and m and RANK_VALUE[m] then
                 c = RANK_VALUE[l] > RANK_VALUE[m] and C.warn or (RANK_VALUE[l] < RANK_VALUE[m] and C.good or C.text)
             end
-            cells[#cells + 1] = c .. pad(l, 4) .. C.r -- 1.33: each stat its own column
+            cells[#cells + 1] = c .. pad(l, 5) .. C.r -- 1.33: each stat its own column
         end
         local ab = (r.abilities and r.abilities ~= 'None') and r.abilities:gsub('%s*[&,]%s*', '+') or ''
         local o = (r.orders or ''):lower()
