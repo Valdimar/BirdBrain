@@ -6,7 +6,7 @@ stats, stories, conditions, the raising guide), with all four windows drawn with
 [nui](https://github.com/jintawk/nui) as the game's own windows: the frame in the window style you
 picked in the game's config menu, the game's chat font, and the game's gauge for the fatigue bar.
 
-**Author:** Valdimar @ Phoenix  **Version:** 1.31  **Commands:** `//brain` or `//birdbrain`
+**Author:** Valdimar @ Phoenix  **Version:** 1.32  **Commands:** `//brain` or `//birdbrain`
 
 On GitHub: [github.com/Valdimar/BirdBrain](https://github.com/Valdimar/BirdBrain) (since 0.43). A few
 seconds after you log in, BirdBrain checks GitHub and says in chat whether it's up to date or a
@@ -19,7 +19,7 @@ BirdBrain's. This file covers what's different.
 
 ## Install
 
-1. Unzip `BirdBrain-v1.31.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
+1. Unzip `BirdBrain-v1.32.zip` into `Windower4/addons/`. You get `addons/BirdBrain/`. The first
    time, also unzip `BirdBrain-DLL-0.1.zip` there (it adds `libs/_birdbrain.dll`, already built).
    Updates don't include the DLL, so they paste over a loaded BirdBrain without "access denied"
    (the game locks a loaded DLL); a new DLL comes as its own zip, only when `plugin/` changes.
@@ -170,11 +170,13 @@ friend met, with the story it gives.
 
 The **racing view** shows your chocobo's racing:
 
-- **Free:** Free Runs today, the next entry fee, and when it resets (Japan midnight). Per BG-Wiki
+- **Free Races:** Free Runs today and the next entry fee (the count resets at Japan midnight;
+  `//brain freerun` says when). Per BG-Wiki
   the fee goes 100, 150, 200, 300, 400, 600, 800, 1,000, 1,500, 2,000 gil, then 500 more a run
   (seen in game) up to 10,000, then 1,000 more a run up to 100,000 (BG-Wiki; learned as you pay).
-- **Bucks:** your chocobuck balance (out of the 1,000 you can hold), read each time you open the
-  race clerk's menu, and when it was last seen. So far only the Bastok branch's clerk (Jazgeh) is
+- **Chocobucks Held:** your chocobuck balance (out of the 1,000 you can hold), read each time you
+  open the race clerk's menu; it stays put until a new number is read (`//brain bucks` says when it
+  was last seen). So far only the Bastok branch's clerk (Jazgeh) is
   known; the others' menus would need a debug log.
 - **Next race:** the race the race clerk showed you last (its name, and how long ago), with every
   entry in order: you as "You", then each opponent's STR/END/DSC/RCP ranks, orders (Pace, Spurt,

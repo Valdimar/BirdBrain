@@ -1,6 +1,6 @@
 _addon.name     = 'BirdBrain'
 _addon.author   = 'Valdimar @ Phoenix' -- auto-dig based on Velner/chocodig
-_addon.version  = '1.31'
+_addon.version  = '1.32'
 
 -- digging panel: a value, then a side note in a third column (Wing / Next dig / Session),
 -- padded so every note starts at the same place (15 characters after the value)

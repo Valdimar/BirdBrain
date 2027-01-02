@@ -257,11 +257,13 @@ local function build()
     local n = #rec.results -- (the record itself: //brain race record)
     local fr = freerun()
     local fee = next_fee(fr.count)
-    add(C.label .. pad('Free', 8) .. C.r .. C.text .. fr.count .. ' today' .. C.r .. C.dim .. ' | ' .. C.r
-        .. C.text .. 'next ' .. (fee and (fee .. ' gil') or '?') .. C.r .. C.dim .. ' | resets ' .. reset_text() .. C.r)
+    -- 1.32 (Valdimar): "Free Races: # Today | Next # gil" and "Chocobucks Held: # / 1000",
+    -- no reset time or "seen" time (//brain freerun and //brain bucks still say them)
+    add(C.label .. 'Free Races: ' .. C.r .. C.text .. fr.count .. ' Today' .. C.r .. C.dim .. ' | ' .. C.r
+        .. C.text .. 'Next ' .. (fee and (fee .. ' gil') or '?') .. C.r)
     local cb = P.data.chocobucks
-    add(C.label .. pad('Bucks', 8) .. C.r .. (cb and (C.text .. cb.n .. C.r .. C.dim .. ' / 1000 chocobucks, seen '
-        .. (cb.date == today() and cb.time or cb.date:sub(6)) .. C.r) or (C.dim .. 'talk to the race clerk' .. C.r)))
+    add(C.label .. 'Chocobucks Held: ' .. C.r .. (cb and (C.text .. cb.n .. C.r .. C.dim .. ' / 1000' .. C.r)
+        or (C.dim .. 'talk to the race clerk' .. C.r)))
 
     -- the race the clerk showed last: every entry with its stats, yours as "You";
     -- an opponent's stat is orange where it beats yours, green where yours is better
@@ -545,6 +547,12 @@ windower.register_event('incoming chunk', function(id, data)
     P.clerk_t = nil
     local n = data:byte(5) + data:byte(6) * 256
     if n > 1000 then return end -- chocobucks are capped at 1000: not a balance
+    -- 1.32 (Valdimar): picking a Free Run in the clerk's menu showed 0 for a moment, then the
+    -- real balance again: that answer isn't the balance. A 0 never replaces a count you hold
+    -- (chocobucks are spent at the exchange NPC, not the clerk, so dropping to exactly 0 is
+    -- rare; the next real reading after spending still updates it).
+    local held = P.data.chocobucks
+    if n == 0 and held and (held.n or 0) > 0 then return end
     local cb = P.data.chocobucks
     if not cb or cb.n ~= n or cb.date ~= today() then
         P.data.chocobucks = {n = n, date = today(), time = os.date('%H:%M'), branch = P.clerk_branch}
