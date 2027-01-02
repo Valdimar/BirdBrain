@@ -64,6 +64,11 @@ Days follow the game's reset: Japanese midnight (10 AM Eastern standard time).
 
 ## What's counted automatically
 
+What BirdBrain notices during a check-up (conditions, affection, the chocobo's name) is held back and
+posted together once the check-up is over: when you pick the next option from the trainer's menu or
+leave the conversation. That way it's the newest thing in your chat log. Replies to commands you type
+still come straight away.
+
 | Thing | How |
 | --- | --- |
 | Day | `--Chocobo Status Report: Day #--`; counts up daily between visits |

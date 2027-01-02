@@ -479,14 +479,48 @@ local event_npc = nil   -- name of the NPC the current conversation started with
 -- Chat helpers
 ------------------------------------------------------------------------
 
+-- 1.30 (Valdimar): BirdBrain's lines during a check-up are held and given together once the
+-- check-up is over (the next menu choice, the end of the conversation, or 90 s), so they're
+-- the newest lines in the chat log. Global CT_HOLD (the 200-local limit).
+CT_HOLD = {on = false, lines = {}, at = 0}
+function CT_HOLD.start()
+    CT_HOLD.on, CT_HOLD.at = true, os.clock()
+end
+function CT_HOLD.flush()
+    CT_HOLD.on = false
+    local lines = CT_HOLD.lines
+    CT_HOLD.lines = {}
+    for _, l in ipairs(lines) do windower.add_to_chat(l[1], l[2]) end
+end
+-- Only lines written while reading the trainer's chat (CT_HOLD.text, set around the
+-- incoming text handlers) or the affection line after it (CT_HOLD.force) are held, so
+-- replies to commands you type still come straight away.
+function CT_HOLD.chat(colour, text)
+    if CT_HOLD.on and (CT_HOLD.text or CT_HOLD.force) then
+        CT_HOLD.lines[#CT_HOLD.lines + 1] = {colour, text}
+        return
+    end
+    windower.add_to_chat(colour, text)
+end
+windower.register_event('incoming text', function() CT_HOLD.text = true end)
+windower.register_event('outgoing chunk', function(id)
+    -- a menu choice after the check-up began: it's over
+    if id == 0x05B and CT_HOLD.on and os.clock() - CT_HOLD.at > 0.5 then CT_HOLD.flush() end
+end)
+windower.register_event('prerender', function()
+    if not CT_HOLD.on then return end
+    local p = windower.ffxi.get_player()
+    if (p and p.status ~= 4) or os.clock() - CT_HOLD.at > 90 then CT_HOLD.flush() end
+end)
+
 -- Chat helpers: say() for normal messages (colour 200), err() for problems (colour 123).
 local function say(msg)
-    windower.add_to_chat(200, '[BirdBrain] ' .. msg)
+    CT_HOLD.chat(200, '[BirdBrain] ' .. msg)
 end
 
 -- Error / warning message in chat (red-ish colour 123).
 local function err(msg)
-    windower.add_to_chat(123, '[BirdBrain] ' .. msg)
+    CT_HOLD.chat(123, '[BirdBrain] ' .. msg)
 end
 
 -- BirdBrain: racer cards at the Chocobo Circuit (racers.lua) and their database
@@ -5182,6 +5216,7 @@ windower.register_event('prerender', function()
     CT_AFF.pending = nil
     local lv, was = pd.lv, pd.was
     local sick = CONDITIONS.sick()
+    CT_HOLD.force = true
     say('affection ' .. lv .. '/8 (' .. CT_AFF.LEVELS[lv] .. ')' .. (was and lv ~= was and (lv > was and ', up ' or ', DOWN ')
         .. math.abs(lv - was) .. ' since last check' or '')
         .. (lv <= 2 and (CT_AFF.guard() and (((was and lv > was) and ' - low but recovering: stay on Basic Care, '
@@ -5189,6 +5224,7 @@ windower.register_event('prerender', function()
                 .. (sick and 'Tokopekko Wildgrass (sick: no greens), stories and watches.' or 'greens, stories and watches.'))
             or (sick and ' - low: stories and watches (sick: Tokopekko Wildgrass, no greens).'
                 or ' - low: greens, stories and watches every day.')) or '.'))
+    CT_HOLD.force = false
 end)
 
 -- A story's reaction: "<name> seems interested in your story." (kept for the panel:
@@ -5519,6 +5555,7 @@ windower.register_event('incoming text', function(original, modified, mode)
             checkup_line = true
             if os.time() - checkup_start > 60 then
                 checkup_start = os.time()
+                CT_HOLD.start()
                 settings.conditions = {}
                 settings.conditions_date = today()
                 changed = true
@@ -6850,6 +6887,11 @@ windower.register_event('prerender', function()
 end)
 
 -- BirdBrain: what BirdBrain.lua needs from this half
+
+-- 1.30: after every other incoming text handler (registered last): no longer reading
+-- the trainer's chat, so BirdBrain's lines aren't held.
+windower.register_event('incoming text', function() CT_HOLD.text = false end)
+
 return {
     command = COMMAND_PARTS.run,    -- raising words BirdBrain doesn't use, and <shared word> choco ...
     help = show_help,
